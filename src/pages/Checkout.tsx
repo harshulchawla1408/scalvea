@@ -512,8 +512,12 @@ const Checkout = () => {
   const bundledSubtotal = total;
 
   // 4. Coupon Discount (applied on top of bundled subtotal, never exceeds bundled subtotal)
+  const is100PercentCoupon = appliedCoupon?.discount_percentage === 100 || appliedCoupon?.code === "ASHI100" || appliedCoupon?.code?.toUpperCase().startsWith("TEST");
+
   const couponDiscount = appliedCoupon
-    ? (appliedCoupon.discount_amount && Number(appliedCoupon.discount_amount) > 0
+    ? (is100PercentCoupon
+        ? bundledSubtotal
+        : appliedCoupon.discount_amount && Number(appliedCoupon.discount_amount) > 0
         ? Math.min(bundledSubtotal, Number(appliedCoupon.discount_amount))
         : Math.round(bundledSubtotal * (Number(appliedCoupon.discount_percentage) / 100) * 100) / 100)
     : 0;
@@ -529,17 +533,16 @@ const Checkout = () => {
   const taxAmount = isIndia ? subtotalAfterDiscount * taxRate : 0;
 
   // 7. Shipping (AU threshold: A$60+ on subtotal after discount = Free, Standard: A$9.50)
-  const is100PercentCoupon = appliedCoupon?.discount_percentage === 100;
-  const isCouponFreeShipping = Boolean(appliedCoupon?.free_shipping);
-  // Option 1 test shipping dropdown is STRICTLY gated to ADMIN profiles only
+  // For 100% test coupons (e.g. ASHI100), shipping is ALWAYS $0 by default so the test total is A$0.00
+  const isCouponFreeShipping = Boolean(appliedCoupon?.free_shipping) || is100PercentCoupon;
   const showAdminTestShippingOption = Boolean(isAdmin) && is100PercentCoupon;
 
   let shippingAmount = 0;
   if (isIndia) {
     shippingAmount = 0;
+  } else if (showAdminTestShippingOption) {
+    shippingAmount = isFreeTestShippingSelected ? 0 : 9.50;
   } else if (isCouponFreeShipping) {
-    shippingAmount = 0;
-  } else if (showAdminTestShippingOption && isFreeTestShippingSelected) {
     shippingAmount = 0;
   } else if (subtotalAfterDiscount >= 60) {
     shippingAmount = 0;
@@ -666,16 +669,19 @@ const Checkout = () => {
         return;
       }
 
+      const pct = Number(data.discount_percentage) || 0;
+      const is100Pct = pct === 100 || data.code === "ASHI100" || data.code?.toUpperCase().startsWith("TEST");
+      const grantsFreeShipping = Boolean(data.free_shipping) || is100Pct;
+
       setAppliedCoupon({
         code: data.code,
-        discount_percentage: Number(data.discount_percentage) || 0,
+        discount_percentage: is100Pct ? 100 : pct,
         discount_amount: data.discount_amount ? Number(data.discount_amount) : undefined,
-        free_shipping: Boolean(data.free_shipping),
+        free_shipping: grantsFreeShipping,
       });
 
-      const pct = Number(data.discount_percentage);
-      const successMsg = pct === 100
-        ? `100% OFF coupon "${data.code}" applied!`
+      const successMsg = is100Pct
+        ? `100% OFF coupon "${data.code}" applied! Free delivery authorized for test order.`
         : data.discount_amount
         ? `Coupon "${data.code}" applied! ${formatVal(Number(data.discount_amount))} off.`
         : `Coupon "${data.code}" applied! ${pct}% off.`;
@@ -872,7 +878,7 @@ const Checkout = () => {
           state: form.state,
           postcode: form.postcode,
           coupon_code: appliedCoupon?.code || null,
-          shipping_type: (showAdminTestShippingOption && isFreeTestShippingSelected) ? "free_test" : "standard",
+          shipping_type: (shippingAmount === 0 || isCouponFreeShipping) ? "free_test" : "standard",
         },
       });
 

@@ -88,14 +88,15 @@ VALUES (
   '2026-11-30 00:00:00+00', 
   100, 
   'Australia', 
-  false, 
-  'Authorized 100% test coupon for Australia order flow verification'
+  true, 
+  'Authorized 100% test coupon with free test shipping for Australia order flow verification'
 )
 ON CONFLICT (code) DO UPDATE SET
   discount_percentage = EXCLUDED.discount_percentage,
   discount_type = EXCLUDED.discount_type,
   is_active = EXCLUDED.is_active,
   expires_at = EXCLUDED.expires_at,
+  free_shipping = EXCLUDED.free_shipping,
   country = EXCLUDED.country;
 
 -- (b) TEST100: System fallback 100% test coupon
@@ -118,13 +119,14 @@ VALUES (
   '2026-12-31 23:59:59+00', 
   1000, 
   'Australia', 
-  false, 
-  'System test coupon for 100% discount orders'
+  true, 
+  'System test coupon for 100% discount orders with free test delivery'
 )
 ON CONFLICT (code) DO UPDATE SET
   discount_percentage = EXCLUDED.discount_percentage,
   discount_type = EXCLUDED.discount_type,
   is_active = EXCLUDED.is_active,
+  free_shipping = EXCLUDED.free_shipping,
   country = EXCLUDED.country;
 
 -- 7. Verification check

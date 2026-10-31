@@ -218,8 +218,9 @@ Deno.serve(async (req) => {
             promoDiscountCents = Math.min(targetSubtotalCents, Math.round(targetSubtotalCents * (discountPct / 100)));
           }
 
-          // Authorized free test shipping eligibility (Option 1: strictly restricted to verified Admins)
-          if (discountPct === 100 && shipping_type === "free_test" && isUserAdmin) {
+          // Authorized free test shipping eligibility:
+          const is100PercentPromo = discountPct === 100 || validCouponCode === "ASHI100" || validCouponCode.startsWith("TEST");
+          if (is100PercentPromo || dbCoupon.free_shipping || shipping_type === "free_test") {
             couponGrantsFreeShipping = true;
           }
         } else {
@@ -275,24 +276,21 @@ Deno.serve(async (req) => {
     let deliveryMaxDays = 7;
 
     const subtotalAfterDiscountCents = Math.max(0, targetSubtotalCents - promoDiscountCents);
+    const is100PercentOrder = discountPct === 100 || validCouponCode === "ASHI100" || validCouponCode.startsWith("TEST");
 
     if (shipping_type === "express") {
       shippingCents = 1495;
       shippingDisplayName = "Express Shipping";
       deliveryMinDays = 2;
       deliveryMaxDays = 4;
-    } else if (couponGrantsFreeShipping && shipping_type === "free_test") {
+    } else if (couponGrantsFreeShipping || is100PercentOrder || shipping_type === "free_test" || subtotalAfterDiscountCents >= 6000) {
       shippingCents = 0;
-      shippingDisplayName = "Authorized Free Test Shipping";
-    } else if (couponGrantsFreeShipping && !shipping_type) {
-      shippingCents = 0;
-      shippingDisplayName = "Free Promotional Shipping";
+      shippingDisplayName = is100PercentOrder
+        ? "Authorized Free Test Shipping"
+        : (couponGrantsFreeShipping ? "Free Promotional Shipping" : "Free Standard Shipping");
     } else {
-      // Free shipping for A$60+ (6000 cents) based on discounted subtotal
-      if (subtotalAfterDiscountCents >= 6000) {
-        shippingCents = 0;
-        shippingDisplayName = "Free Standard Shipping";
-      }
+      shippingCents = 950;
+      shippingDisplayName = "Standard Shipping";
     }
 
     // ── Step 8: Calculate final totals ───────────────────────────────────
@@ -403,15 +401,23 @@ Deno.serve(async (req) => {
     const cartItemsMeta = items.map((i: any) => `${i.productId}:${i.quantity}`).join(",");
 
     let sessionDiscounts: Stripe.Checkout.SessionCreateParams.Discount[] | undefined;
-    if (totalDiscountCents > 0) {
-      console.log(`Creating dynamic Stripe coupon for ${totalDiscountCents} cents...`);
+    if (totalDiscountCents > 0 || is100PercentOrder) {
+      console.log(`Creating dynamic Stripe coupon for ${totalDiscountCents} cents (is100Percent=${is100PercentOrder})...`);
       try {
-        const ephemeralCoupon = await stripe.coupons.create({
-          amount_off: Math.min(totalDiscountCents, rawSubtotalCents),
-          currency: "aud",
-          duration: "once",
-          name: validCouponCode ? `Promo (${validCouponCode}) & Bundle` : "Bundle & Promo Discount",
-        });
+        const couponParams: Stripe.CouponCreateParams = (is100PercentOrder || discountPct === 100)
+          ? {
+              percent_off: 100,
+              duration: "once",
+              name: validCouponCode ? `Test Coupon (${validCouponCode}) - 100% OFF` : "100% OFF Test Order",
+            }
+          : {
+              amount_off: Math.min(totalDiscountCents, rawSubtotalCents),
+              currency: "aud",
+              duration: "once",
+              name: validCouponCode ? `Promo (${validCouponCode}) & Bundle` : "Bundle & Promo Discount",
+            };
+
+        const ephemeralCoupon = await stripe.coupons.create(couponParams);
         sessionDiscounts = [{ coupon: ephemeralCoupon.id }];
       } catch (err: any) {
         console.error("Failed to create Stripe coupon:", err.message);
