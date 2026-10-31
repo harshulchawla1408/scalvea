@@ -67,8 +67,8 @@ WITH CHECK (
   )
 );
 
--- 6. Insert or ensure test coupons exist for Australia order testing
--- (a) ASHI100: User-created 100% test coupon
+-- 6. Insert or ensure test coupon exists for Australia order testing
+-- ASHI100: Authorized 100% test coupon covering the whole amount (with free shipping)
 INSERT INTO public.coupons (
   code, 
   discount_percentage, 
@@ -89,7 +89,7 @@ VALUES (
   100, 
   'Australia', 
   true, 
-  'Authorized 100% test coupon with free test shipping for Australia order flow verification'
+  'Authorized 100% test coupon covering full order amount with free delivery'
 )
 ON CONFLICT (code) DO UPDATE SET
   discount_percentage = EXCLUDED.discount_percentage,
@@ -99,37 +99,10 @@ ON CONFLICT (code) DO UPDATE SET
   free_shipping = EXCLUDED.free_shipping,
   country = EXCLUDED.country;
 
--- (b) TEST100: System fallback 100% test coupon
-INSERT INTO public.coupons (
-  code, 
-  discount_percentage, 
-  discount_type, 
-  is_active, 
-  expires_at, 
-  max_usage, 
-  country, 
-  free_shipping, 
-  description
-)
-VALUES (
-  'TEST100', 
-  100.00, 
-  'percentage', 
-  true, 
-  '2026-12-31 23:59:59+00', 
-  1000, 
-  'Australia', 
-  true, 
-  'System test coupon for 100% discount orders with free test delivery'
-)
-ON CONFLICT (code) DO UPDATE SET
-  discount_percentage = EXCLUDED.discount_percentage,
-  discount_type = EXCLUDED.discount_type,
-  is_active = EXCLUDED.is_active,
-  free_shipping = EXCLUDED.free_shipping,
-  country = EXCLUDED.country;
+-- Remove legacy fallback TEST100 if present so only ASHI100 remains
+DELETE FROM public.coupons WHERE code = 'TEST100';
 
 -- 7. Verification check
-SELECT code, discount_percentage, discount_type, discount_amount, is_active, country, usage_count, max_usage, expires_at
+SELECT code, discount_percentage, discount_type, discount_amount, free_shipping, is_active, country, usage_count, max_usage, expires_at
 FROM public.coupons
-WHERE code IN ('ASHI100', 'TEST100');
+WHERE code = 'ASHI100';

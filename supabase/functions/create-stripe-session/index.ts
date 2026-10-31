@@ -207,7 +207,8 @@ Deno.serve(async (req) => {
 
         if (isAuEligible && isNotExpired && isUnderLimit && meetsMinSpend) {
           validCouponCode = dbCoupon.code;
-          couponGrantsFreeShipping = Boolean(dbCoupon.free_shipping);
+          // Check if coupon explicitly covers whole amount (free shipping) or is authorized test coupon
+          couponGrantsFreeShipping = Boolean(dbCoupon.free_shipping) || validCouponCode === "ASHI100" || validCouponCode === "TEST100";
 
           // Support percentage or fixed discount
           if (dbCoupon.discount_type === "fixed" || (Number(dbCoupon.discount_amount) > 0 && !dbCoupon.discount_percentage)) {
@@ -219,8 +220,7 @@ Deno.serve(async (req) => {
           }
 
           // Authorized free test shipping eligibility:
-          const is100PercentPromo = discountPct === 100 || validCouponCode === "ASHI100" || validCouponCode.startsWith("TEST");
-          if (is100PercentPromo || dbCoupon.free_shipping || shipping_type === "free_test") {
+          if (shipping_type === "free_test" && (couponGrantsFreeShipping || isUserAdmin)) {
             couponGrantsFreeShipping = true;
           }
         } else {
@@ -283,9 +283,9 @@ Deno.serve(async (req) => {
       shippingDisplayName = "Express Shipping";
       deliveryMinDays = 2;
       deliveryMaxDays = 4;
-    } else if (couponGrantsFreeShipping || is100PercentOrder || shipping_type === "free_test" || subtotalAfterDiscountCents >= 6000) {
+    } else if (couponGrantsFreeShipping || shipping_type === "free_test" || subtotalAfterDiscountCents >= 6000) {
       shippingCents = 0;
-      shippingDisplayName = is100PercentOrder
+      shippingDisplayName = (couponGrantsFreeShipping && is100PercentOrder)
         ? "Authorized Free Test Shipping"
         : (couponGrantsFreeShipping ? "Free Promotional Shipping" : "Free Standard Shipping");
     } else {

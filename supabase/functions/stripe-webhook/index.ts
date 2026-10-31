@@ -154,14 +154,15 @@ async function handlePaymentSuccess(event: Stripe.Event, supabase: any) {
   // ── Parse amounts from Stripe (authoritative) ─────────────────────────────
   // session.amount_total is in cents (includes shipping, after discount)
   const totalAmount    = (session.amount_total    ?? 0) / 100;
-  const shippingAmount = (session.total_details?.amount_shipping ?? 0) / 100;
-  const discountAmount = (session.total_details?.amount_discount ?? 0) / 100;
+  const shippingAmount = (session.total_details?.amount_shipping ?? 0) / 100 || Number(meta.shipping_amount || 0);
+  const discountAmount = (session.total_details?.amount_discount ?? 0) / 100 || Number(meta.discount_amount || meta.coupon_discount || (totalAmount === 0 ? subtotal : 0));
   const subtotal       = Number(meta.raw_subtotal || meta.subtotal || "0");
 
+  // In zero-dollar orders (no_payment_required), Stripe generates no PaymentIntent (null)
   const stripePaymentIntentId =
     typeof session.payment_intent === "string"
       ? session.payment_intent
-      : session.payment_intent?.id || (session.id ? `cs_${session.id.slice(-10)}` : null);
+      : session.payment_intent?.id || null;
 
   const isTest = meta.is_test === "true" ||
     totalAmount === 0 ||
