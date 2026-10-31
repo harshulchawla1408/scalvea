@@ -3,7 +3,7 @@ import Footer from "@/components/layout/Footer";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useSEO } from "@/hooks/useSEO";
-import { ArrowRight, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { useRef, useState, useCallback } from "react";
 
 // Asset imports
@@ -196,17 +196,6 @@ const About = () => {
                 "I didn't want to keep recommending products I couldn't genuinely stand behind."
               </p>
             </motion.div>
-
-            {/* Watch Brand Story Video Link */}
-            <div className="mt-8 pl-8">
-              <Link
-                to="/videos/about-scalvea-brand-story"
-                className="inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold text-neutral-900 hover:text-black hover:underline"
-              >
-                <span>Watch the full brand story video guide</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
 
           </div>
         </section>

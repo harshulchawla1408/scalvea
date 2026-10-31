@@ -1,3 +1,4 @@
+// @ts-nocheck
 // ─── Create Stripe Checkout Session ──────────────────────────────────────────
 // Australia-only payment flow.
 //
@@ -60,6 +61,16 @@ Deno.serve(async (req) => {
     }
     const userId = user.id;
     console.log("Step 2: User authenticated. user_id:", userId);
+
+    // Verify admin role for authorized testing features (Option 1 test orders)
+    const { data: adminRoleData } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    const isUserAdmin = Boolean(adminRoleData);
+    console.log(`Step 2: User admin status: ${isUserAdmin}`);
 
     // ── Step 3: Parse request body ────────────────────────────────────────
     console.log("Step 3: Parsing request body...");
@@ -172,9 +183,10 @@ Deno.serve(async (req) => {
     let promoDiscountCents = 0;
     let validCouponCode = "";
     let discountPct = 0;
+    let couponGrantsFreeShipping = false;
 
     if (coupon_code) {
-      const codeUpper = coupon_code.toUpperCase();
+      const codeUpper = coupon_code.toUpperCase().trim();
       const { data: dbCoupon } = await supabase
         .from("coupons")
         .select("*")
@@ -183,21 +195,44 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (dbCoupon) {
+        // Validate Country eligibility (Australia only for AU checkout)
+        const isAuEligible = !dbCoupon.country || dbCoupon.country.toLowerCase() === "australia";
+        // Validate Expiry
         const isNotExpired = !dbCoupon.expires_at || new Date(dbCoupon.expires_at) > new Date();
+        // Validate Usage Limit
         const isUnderLimit = !dbCoupon.max_usage || (dbCoupon.usage_count || 0) < dbCoupon.max_usage;
-        if (isNotExpired && isUnderLimit) {
+        // Validate Minimum Spend (if configured)
+        const minSpendCents = dbCoupon.min_spend ? Math.round(Number(dbCoupon.min_spend) * 100) : 0;
+        const meetsMinSpend = minSpendCents <= 0 || targetSubtotalCents >= minSpendCents;
+
+        if (isAuEligible && isNotExpired && isUnderLimit && meetsMinSpend) {
           validCouponCode = dbCoupon.code;
-          discountPct = Number(dbCoupon.discount_percentage) || 0;
+          couponGrantsFreeShipping = Boolean(dbCoupon.free_shipping);
+
+          // Support percentage or fixed discount
+          if (dbCoupon.discount_type === "fixed" || (Number(dbCoupon.discount_amount) > 0 && !dbCoupon.discount_percentage)) {
+            const fixedCents = Math.round(Number(dbCoupon.discount_amount) * 100);
+            promoDiscountCents = Math.min(targetSubtotalCents, fixedCents);
+          } else {
+            discountPct = Number(dbCoupon.discount_percentage) || 0;
+            promoDiscountCents = Math.min(targetSubtotalCents, Math.round(targetSubtotalCents * (discountPct / 100)));
+          }
+
+          // Authorized free test shipping eligibility (Option 1: strictly restricted to verified Admins)
+          if (discountPct === 100 && shipping_type === "free_test" && isUserAdmin) {
+            couponGrantsFreeShipping = true;
+          }
+        } else {
+          console.warn(`Step 6: Coupon "${codeUpper}" rejected: isAuEligible=${isAuEligible}, isNotExpired=${isNotExpired}, isUnderLimit=${isUnderLimit}, meetsMinSpend=${meetsMinSpend}`);
         }
       }
 
-      if (discountPct > 0) {
-        promoDiscountCents = Math.round(targetSubtotalCents * (discountPct / 100));
-        console.log(`Step 6: Coupon "${validCouponCode}" applied (${discountPct}% off = ${promoDiscountCents} cents).`);
+      if (promoDiscountCents > 0) {
+        console.log(`Step 6: Coupon "${validCouponCode}" applied (${promoDiscountCents} cents discount).`);
       }
     }
 
-    const totalDiscountCents = bundleDiscountCents + promoDiscountCents;
+    const totalDiscountCents = Math.min(rawSubtotalCents, bundleDiscountCents + promoDiscountCents);
 
     // ── Build Stripe Line Items using ORIGINAL EXACT PRICES ──
     // Group identical (productId) to create clean Stripe line items:
@@ -239,14 +274,21 @@ Deno.serve(async (req) => {
     let deliveryMinDays = 5;
     let deliveryMaxDays = 7;
 
+    const subtotalAfterDiscountCents = Math.max(0, targetSubtotalCents - promoDiscountCents);
+
     if (shipping_type === "express") {
       shippingCents = 1495;
       shippingDisplayName = "Express Shipping";
       deliveryMinDays = 2;
       deliveryMaxDays = 4;
+    } else if (couponGrantsFreeShipping && shipping_type === "free_test") {
+      shippingCents = 0;
+      shippingDisplayName = "Authorized Free Test Shipping";
+    } else if (couponGrantsFreeShipping && !shipping_type) {
+      shippingCents = 0;
+      shippingDisplayName = "Free Promotional Shipping";
     } else {
-      // Free shipping for A$60+ (6000 cents)
-      const subtotalAfterDiscountCents = rawSubtotalCents - totalDiscountCents;
+      // Free shipping for A$60+ (6000 cents) based on discounted subtotal
       if (subtotalAfterDiscountCents >= 6000) {
         shippingCents = 0;
         shippingDisplayName = "Free Standard Shipping";
@@ -254,14 +296,16 @@ Deno.serve(async (req) => {
     }
 
     // ── Step 8: Calculate final totals ───────────────────────────────────
-    const subtotalAfterDiscountCents = rawSubtotalCents - totalDiscountCents;
+    const finalPayableCents = subtotalAfterDiscountCents + shippingCents;
     const discountAmount   = totalDiscountCents / 100;
     const shippingAmount   = shippingCents / 100;
-    const totalAmount      = (subtotalAfterDiscountCents + shippingCents) / 100;
-    const subtotalVal      = rawSubtotalCents / 100;
+    const totalAmount      = finalPayableCents / 100;
+    const subtotalVal      = targetSubtotalCents / 100;
+    const rawSubtotalVal   = rawSubtotalCents / 100;
     const deliveryEstimate = shipping_type === "express" ? "2-4 business days" : "5-7 business days";
+    const isTestOrder      = totalAmount === 0 || discountPct === 100 || validCouponCode === "TEST100" || validCouponCode === "ASHI100" || validCouponCode.startsWith("TEST");
 
-    console.log(`Step 8: subtotal=${subtotalVal} discount=${discountAmount} shipping=${shippingAmount} total=${totalAmount}`);
+    console.log(`Step 8: rawSubtotal=${rawSubtotalVal} subtotal=${subtotalVal} discount=${discountAmount} shipping=${shippingAmount} total=${totalAmount}`);
 
     const origin = req.headers.get("origin") || "http://localhost:5173";
     const isMock = stripeKey === "mock_key" || stripeKey === "mock_secret";
@@ -363,10 +407,10 @@ Deno.serve(async (req) => {
       console.log(`Creating dynamic Stripe coupon for ${totalDiscountCents} cents...`);
       try {
         const ephemeralCoupon = await stripe.coupons.create({
-          amount_off: totalDiscountCents,
+          amount_off: Math.min(totalDiscountCents, rawSubtotalCents),
           currency: "aud",
           duration: "once",
-          name: "Bundle & Promo Discount",
+          name: validCouponCode ? `Promo (${validCouponCode}) & Bundle` : "Bundle & Promo Discount",
         });
         sessionDiscounts = [{ coupon: ephemeralCoupon.id }];
       } catch (err: any) {
@@ -377,7 +421,8 @@ Deno.serve(async (req) => {
     let session: Stripe.Checkout.Session;
     try {
       const sessionCreateParams: Stripe.Checkout.SessionCreateParams = {
-        payment_method_types: ["card"],
+        // Omitting payment_method_types lets Stripe dynamically handle cards/wallets
+        // and enables Stripe's zero-amount ($0) no-cost checkout when total is A$0.
         line_items: stripeLineItems,
         mode: "payment",
         ...(sessionDiscounts ? { discounts: sessionDiscounts } : {}),
@@ -415,11 +460,15 @@ Deno.serve(async (req) => {
           city:                 city || "",
           state:                state || "",
           postcode:             postcode || "",
-          // Amounts for reference (Stripe session amounts are authoritative)
-          subtotal:             subtotalVal.toString(),
-          shipping_amount:      shippingAmount.toString(),
-          discount_amount:      discountAmount.toString(),
-          total_amount:         totalAmount.toString(),
+          is_test:              isTestOrder ? "true" : "false",
+          // Authoritative amounts
+          subtotal:             subtotalVal.toFixed(2),
+          raw_subtotal:         rawSubtotalVal.toFixed(2),
+          bundle_discount:      (bundleDiscountCents / 100).toFixed(2),
+          coupon_discount:      (promoDiscountCents / 100).toFixed(2),
+          shipping_amount:      shippingAmount.toFixed(2),
+          discount_amount:      discountAmount.toFixed(2),
+          total_amount:         totalAmount.toFixed(2),
         },
       };
 

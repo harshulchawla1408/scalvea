@@ -1,3 +1,4 @@
+// @ts-nocheck
 // ─── Stripe Webhook Handler ──────────────────────────────────────────────────
 // Production-grade webhook for Australia Stripe Checkout.
 //
@@ -90,8 +91,9 @@ async function handlePaymentSuccess(event: Stripe.Event, supabase: any) {
     return;
   }
 
-  if (session.payment_status !== "paid") {
-    console.log(`Session ${session.id} not yet paid. Waiting for async payment.`);
+  // Handle both standard paid checkouts and zero-dollar ($0) authorized checkouts
+  if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
+    console.log(`Session ${session.id} not yet paid (status: ${session.payment_status}). Waiting.`);
     return;
   }
 
@@ -154,14 +156,21 @@ async function handlePaymentSuccess(event: Stripe.Event, supabase: any) {
   const totalAmount    = (session.amount_total    ?? 0) / 100;
   const shippingAmount = (session.total_details?.amount_shipping ?? 0) / 100;
   const discountAmount = (session.total_details?.amount_discount ?? 0) / 100;
-  const subtotal       = Number(meta.subtotal || "0");
+  const subtotal       = Number(meta.raw_subtotal || meta.subtotal || "0");
 
   const stripePaymentIntentId =
     typeof session.payment_intent === "string"
       ? session.payment_intent
-      : session.payment_intent?.id || null;
+      : session.payment_intent?.id || (session.id ? `cs_${session.id.slice(-10)}` : null);
 
-  console.log(`Creating order: customer=${customerEmail}, total=A$${totalAmount}, session=${stripeSessionId}`);
+  const isTest = meta.is_test === "true" ||
+    totalAmount === 0 ||
+    couponCode === "TEST100" ||
+    couponCode === "ASHI100" ||
+    (couponCode && couponCode.toUpperCase().startsWith("TEST")) ||
+    (Number(meta.coupon_discount || 0) > 0 && Number(meta.coupon_discount) >= Number(meta.subtotal || 0));
+
+  console.log(`Creating order: customer=${customerEmail}, total=A$${totalAmount}, session=${stripeSessionId}, isTest=${isTest}`);
 
   // ── Create Order in DB ────────────────────────────────────────────────────
   const { data: newOrder, error: orderError } = await supabase
@@ -213,6 +222,9 @@ async function handlePaymentSuccess(event: Stripe.Event, supabase: any) {
       platform:                 "Web",
       order_source:             "ONLINE",
       delivery_estimate:        deliveryEst,
+      notes:                    isTest ? "[TEST ORDER - DO NOT FULFILL]" : null,
+      admin_notes:              isTest ? "Authorized 100% test order. Excluded from real fulfillment and revenue." : null,
+      data_quality_flags:       isTest ? ["TEST_ORDER"] : null,
     } as any)
     .select()
     .single();

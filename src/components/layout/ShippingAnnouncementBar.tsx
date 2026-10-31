@@ -79,7 +79,7 @@ export const ShippingAnnouncementBar = ({
     <div className={`${baseContainerStyles} ${className}`}>
       <div
         key={selectedCountry}
-        className="max-w-7xl mx-auto flex items-center justify-center text-xs sm:text-[13px] md:text-sm font-medium tracking-wide whitespace-nowrap animate-fade-in transition-all duration-300"
+        className="max-w-7xl mx-auto flex items-center justify-center text-xs sm:text-[13px] md:text-sm font-medium tracking-wide whitespace-nowrap animate-fade-in transition-opacity duration-300"
       >
         <div className="text-neutral-200 flex items-center justify-center gap-1.5 sm:gap-2">
           {/* Truck Icon in front */}

@@ -36,8 +36,6 @@ const ReturnsPolicy = lazy(() => import("./pages/ReturnsPolicy"));
 const PaymentPolicy = lazy(() => import("./pages/PaymentPolicy"));
 const CancellationPolicy = lazy(() => import("./pages/CancellationPolicy"));
 const FAQ = lazy(() => import("./pages/FAQ"));
-const VideoList = lazy(() => import("./pages/VideoList"));
-const VideoWatch = lazy(() => import("./pages/VideoWatch"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const AppRoutes = () => (
@@ -70,9 +68,10 @@ const AppRoutes = () => (
         <Route path="/blogs/postpartum-hair-loss" element={<Navigate replace to="/blogs/postpartum-hair-loss-whats-normal-and-whats-not" />} />
         <Route path="/blogs/stress-hair-loss" element={<Navigate replace to="/blogs/how-stress-actually-affects-your-hair" />} />
         <Route path="/blogs/why-is-my-hair-thinning" element={<Navigate replace to="/blogs/why-is-my-hair-thinning-7-real-causes" />} />
-        {/* Video watch pages and hub */}
-        <Route path="/videos" element={<VideoList />} />
-        <Route path="/videos/:slug" element={<VideoWatch />} />
+        {/* Retired video pages: relevant replacement redirects (hub /videos falls through to NotFound 404) */}
+        <Route path="/videos/about-scalvea-brand-story" element={<Navigate replace to="/about" />} />
+        <Route path="/videos/follicle-8-application-guide" element={<Navigate replace to="/product/follicle-8-hair-growth-serum" />} />
+        <Route path="/videos/scalvea-hair-growth-science-showcase" element={<Navigate replace to="/shop" />} />
         <Route path="/contact" element={<Contact />} />
         {/* /support redirects to /contact */}
         <Route path="/support" element={<Navigate replace to="/contact" />} />

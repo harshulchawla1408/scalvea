@@ -16,7 +16,10 @@
     { "source": "/blogs/postpartum-hair-loss", "destination": "/blogs/postpartum-hair-loss-whats-normal-and-whats-not", "permanent": true },
     { "source": "/blogs/stress-hair-loss", "destination": "/blogs/how-stress-actually-affects-your-hair", "permanent": true },
     { "source": "/blogs/why-is-my-hair-thinning", "destination": "/blogs/why-is-my-hair-thinning-7-real-causes", "permanent": true },
-    { "source": "/blogs/best-ingredients-for-hair-regrowth", "destination": "/blogs/best-ingredients-for-hair-regrowth-according-to-research", "permanent": true }
+    { "source": "/blogs/best-ingredients-for-hair-regrowth", "destination": "/blogs/best-ingredients-for-hair-regrowth-according-to-research", "permanent": true },
+    { "source": "/videos/about-scalvea-brand-story", "destination": "/about", "permanent": true },
+    { "source": "/videos/follicle-8-application-guide", "destination": "/product/follicle-8-hair-growth-serum", "permanent": true },
+    { "source": "/videos/scalvea-hair-growth-science-showcase", "destination": "/shop", "permanent": true }
   ],
   "headers": [
     {

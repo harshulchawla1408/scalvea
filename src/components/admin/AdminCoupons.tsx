@@ -94,7 +94,9 @@ const AdminCoupons = () => {
                   {c.country === "India" ? "🇮🇳 INR Only" : "🇦🇺 AUD Only"}
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">{Number(c.discount_percentage)}% off · Used: {c.usage_count || 0}{c.max_usage ? `/${c.max_usage}` : ""} {c.expires_at ? `· Expires: ${new Date(c.expires_at).toLocaleDateString()}` : ""}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {c.discount_amount ? `${c.country === "India" ? "₹" : "A$"}${Number(c.discount_amount).toFixed(2)} off` : `${Number(c.discount_percentage)}% off`} · Used: {c.usage_count || 0}{c.max_usage ? `/${c.max_usage}` : ""} {c.expires_at ? `· Expires: ${new Date(c.expires_at).toLocaleDateString()}` : ""}
+              </p>
             </div>
             <button onClick={() => toggleActive(c.id, c.is_active)} className={`text-xs px-3 py-1 border transition-colors ${c.is_active ? "border-red-500 text-red-500 hover:bg-red-50" : "border-green-500 text-green-500 hover:bg-green-50"}`}>
               {c.is_active ? "Deactivate" : "Activate"}

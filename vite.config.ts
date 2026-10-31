@@ -36,7 +36,7 @@ export default defineConfig(async ({ mode, isSsrBuild }) => {
       rollupOptions: {
         output: {
           // Manual chunk splitting to eliminate unused JS from initial homepage load
-          manualChunks: isSsrBuild ? undefined : (id) => {
+          manualChunks: isSsrBuild ? undefined : (id: string) => {
             // Internal runtime helpers: keep with vendor-react
             if (
               id.includes('vite/preload-helper') ||
@@ -84,6 +84,11 @@ export default defineConfig(async ({ mode, isSsrBuild }) => {
               // Framer motion (isolated for routes that animate)
               if (id.includes('framer-motion')) {
                 return 'vendor-motion';
+              }
+
+              // Lucide icons bundle (prevents dozens of fragmented icon requests)
+              if (id.includes('lucide-react')) {
+                return 'vendor-icons';
               }
 
               // Stripe SDK

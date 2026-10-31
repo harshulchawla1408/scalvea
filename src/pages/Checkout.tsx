@@ -453,7 +453,7 @@ const Checkout = () => {
 
   const { items, total, rawTotal, bundleDiscount, addItem } = useCart();
   const { settings, currencyCode, market } = useCountry();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, isAdmin } = useAuth();
   const { products } = useProducts();
   const navigate = useNavigate();
 
@@ -490,21 +490,65 @@ const Checkout = () => {
     }
   }, [authLoading, user, items.length, navigate]);
 
-  // ── Coupon state kept for zero-breakage (not rendered) ──
+  // ── Coupon state & calculations ──
   const [couponCode, setCouponCode] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount_percentage: number } | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discount_percentage: number;
+    discount_amount?: number;
+    free_shipping?: boolean;
+  } | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [couponFeedback, setCouponFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [isFreeTestShippingSelected, setIsFreeTestShippingSelected] = useState(true);
 
-  
+  // 1. Raw Subtotal before bundle or promo discounts
+  const rawSubtotal = rawTotal;
 
-  const discountAmount = appliedCoupon ? total * (appliedCoupon.discount_percentage / 100) : 0;
-  const subtotalAfterDiscount = total - discountAmount;
+  // 2. Bundle Savings
+  const bundleSavings = bundleDiscount;
+
+  // 3. Bundled Subtotal (subtotal after bundle deal)
+  const bundledSubtotal = total;
+
+  // 4. Coupon Discount (applied on top of bundled subtotal, never exceeds bundled subtotal)
+  const couponDiscount = appliedCoupon
+    ? (appliedCoupon.discount_amount && Number(appliedCoupon.discount_amount) > 0
+        ? Math.min(bundledSubtotal, Number(appliedCoupon.discount_amount))
+        : Math.round(bundledSubtotal * (Number(appliedCoupon.discount_percentage) / 100) * 100) / 100)
+    : 0;
+
+  // Backward compatibility alias
+  const discountAmount = couponDiscount;
+
+  // 5. Subtotal after all discounts
+  const subtotalAfterDiscount = Math.max(0, bundledSubtotal - couponDiscount);
+
+  // 6. Tax (GST is included in AU products, tax rate applied for IN if applicable)
   const taxRate = isIndia ? (settings?.tax_percentage || 0) / 100 : 0;
-  const taxAmount = subtotalAfterDiscount * taxRate;
+  const taxAmount = isIndia ? subtotalAfterDiscount * taxRate : 0;
 
-  const freeShippingThreshold = isIndia ? 0 : 60;
-  const shippingAmount = subtotalAfterDiscount >= freeShippingThreshold ? 0 : (isIndia ? 0 : 9.50);
-  const grandTotal = subtotalAfterDiscount + taxAmount + shippingAmount;
+  // 7. Shipping (AU threshold: A$60+ on subtotal after discount = Free, Standard: A$9.50)
+  const is100PercentCoupon = appliedCoupon?.discount_percentage === 100;
+  const isCouponFreeShipping = Boolean(appliedCoupon?.free_shipping);
+  // Option 1 test shipping dropdown is STRICTLY gated to ADMIN profiles only
+  const showAdminTestShippingOption = Boolean(isAdmin) && is100PercentCoupon;
+
+  let shippingAmount = 0;
+  if (isIndia) {
+    shippingAmount = 0;
+  } else if (isCouponFreeShipping) {
+    shippingAmount = 0;
+  } else if (showAdminTestShippingOption && isFreeTestShippingSelected) {
+    shippingAmount = 0;
+  } else if (subtotalAfterDiscount >= 60) {
+    shippingAmount = 0;
+  } else {
+    shippingAmount = 9.50;
+  }
+
+  // 8. Grand Total (Final Total)
+  const grandTotal = Math.max(0, subtotalAfterDiscount + taxAmount + shippingAmount);
 
   // GTM GA4: begin_checkout
   const beginCheckoutTracked = useRef(false);
@@ -556,44 +600,101 @@ const Checkout = () => {
     return `A$${val.toFixed(2)}`;
   };
 
-  // ── Coupon helpers (kept but not rendered) ──
+  // ── Authoritative Coupon Verification & Handlers ──
   const applyCoupon = async (codeOverride?: string) => {
     const code = (codeOverride || couponCode).trim().toUpperCase();
-    if (!code) return;
+    if (!code) {
+      setCouponFeedback({ type: "error", message: "Please enter a coupon code." });
+      return;
+    }
     setApplyingCoupon(true);
+    setCouponFeedback(null);
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("coupons")
         .select("*")
         .eq("code", code)
         .eq("is_active", true)
         .maybeSingle();
 
-      if (data) {
-        if (data.expires_at && new Date(data.expires_at) < new Date()) {
-          toast({ title: "Coupon expired", variant: "destructive" });
-          setApplyingCoupon(false);
-          return;
-        }
-        if (data.max_usage && (data.usage_count || 0) >= data.max_usage) {
-          toast({ title: "Coupon usage limit reached", variant: "destructive" });
-          setApplyingCoupon(false);
-          return;
-        }
-        setAppliedCoupon({ code: data.code, discount_percentage: Number(data.discount_percentage) });
-        toast({ title: `Coupon ${data.code} applied! ${Number(data.discount_percentage)}% off` });
-      } else {
-        toast({ title: "Invalid coupon", description: `This coupon code is not valid.`, variant: "destructive" });
+      if (error || !data) {
+        setCouponFeedback({ type: "error", message: `Coupon "${code}" is invalid or does not exist.` });
+        toast({ title: "Invalid coupon", description: `Coupon "${code}" is invalid.`, variant: "destructive" });
+        return;
       }
-    } catch {
-      toast({ title: "Error applying coupon", variant: "destructive" });
+
+      // Country check
+      if (data.country) {
+        const countryLower = data.country.toLowerCase();
+        if (isIndia && countryLower !== "india") {
+          setCouponFeedback({ type: "error", message: `Coupon "${code}" is valid for Australia only.` });
+          toast({ title: "Invalid country", description: `This coupon is not valid in India.`, variant: "destructive" });
+          return;
+        }
+        if (!isIndia && countryLower !== "australia") {
+          setCouponFeedback({ type: "error", message: `Coupon "${code}" is valid for India only.` });
+          toast({ title: "Invalid country", description: `This coupon is not valid in Australia.`, variant: "destructive" });
+          return;
+        }
+      }
+
+      // Expiry check
+      if (data.expires_at && new Date(data.expires_at) < new Date()) {
+        setCouponFeedback({ type: "error", message: `Coupon "${code}" has expired.` });
+        toast({ title: "Coupon expired", description: `This coupon is no longer active.`, variant: "destructive" });
+        return;
+      }
+
+      // Usage limit check
+      if (data.max_usage && (data.usage_count || 0) >= data.max_usage) {
+        setCouponFeedback({ type: "error", message: `Coupon "${code}" usage limit reached.` });
+        toast({ title: "Coupon limit reached", description: `Maximum usage limit reached for this coupon.`, variant: "destructive" });
+        return;
+      }
+
+      // Minimum spend check (if min_spend is configured)
+      if (data.min_spend && bundledSubtotal < Number(data.min_spend)) {
+        setCouponFeedback({
+          type: "error",
+          message: `Minimum order spend of ${formatVal(Number(data.min_spend))} required for "${code}".`,
+        });
+        toast({
+          title: "Minimum spend required",
+          description: `Spend at least ${formatVal(Number(data.min_spend))} to apply this coupon.`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setAppliedCoupon({
+        code: data.code,
+        discount_percentage: Number(data.discount_percentage) || 0,
+        discount_amount: data.discount_amount ? Number(data.discount_amount) : undefined,
+        free_shipping: Boolean(data.free_shipping),
+      });
+
+      const pct = Number(data.discount_percentage);
+      const successMsg = pct === 100
+        ? `100% OFF coupon "${data.code}" applied!`
+        : data.discount_amount
+        ? `Coupon "${data.code}" applied! ${formatVal(Number(data.discount_amount))} off.`
+        : `Coupon "${data.code}" applied! ${pct}% off.`;
+
+      setCouponFeedback({ type: "success", message: successMsg });
+      toast({ title: `Coupon ${data.code} applied!`, description: successMsg });
+    } catch (err: any) {
+      setCouponFeedback({ type: "error", message: err.message || "Failed to validate coupon." });
+      toast({ title: "Error applying coupon", description: err.message, variant: "destructive" });
+    } finally {
+      setApplyingCoupon(false);
     }
-    setApplyingCoupon(false);
   };
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
     setCouponCode("");
+    setCouponFeedback(null);
+    toast({ title: "Coupon removed" });
   };
 
   // ── Add Scalp-5 to cart ──
@@ -771,7 +872,7 @@ const Checkout = () => {
           state: form.state,
           postcode: form.postcode,
           coupon_code: appliedCoupon?.code || null,
-          shipping_type: "standard",
+          shipping_type: (showAdminTestShippingOption && isFreeTestShippingSelected) ? "free_test" : "standard",
         },
       });
 
@@ -790,10 +891,15 @@ const Checkout = () => {
         return;
       }
 
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
+        return;
+      }
+
       const { loadStripe } = await import("@stripe/stripe-js");
       const stripe = await loadStripe(stripePublishableKey);
-      if (stripe) {
-        const { error: redirectError } = await stripe.redirectToCheckout({ sessionId });
+      if (stripe && typeof (stripe as any).redirectToCheckout === "function") {
+        const { error: redirectError } = await (stripe as any).redirectToCheckout({ sessionId });
         if (redirectError) throw redirectError;
       } else {
         window.location.href = checkoutUrl;
@@ -1573,21 +1679,166 @@ const Checkout = () => {
                     {/* Australia Offer / Bundle Cards */}
                     <AustraliaOfferCards totalItems={totalItemCount} onAddOne={handleAddAuSerum} />
 
-                    {/* Compact Price Breakdown */}
+                    {/* ── Compact "Have a discount code?" Section ── */}
+                    <div className="rounded-xl border border-[#e8e8e8] bg-white p-4 space-y-3 shadow-2xs">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <BadgePercent className="w-4 h-4 text-foreground" />
+                          <span className="text-xs font-bold tracking-[0.06em] uppercase text-foreground">
+                            Have a discount code?
+                          </span>
+                        </div>
+                        {appliedCoupon && (
+                          <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                            Applied
+                          </span>
+                        )}
+                      </div>
+
+                      {!appliedCoupon ? (
+                        <div className="space-y-2">
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={couponCode}
+                              onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  applyCoupon();
+                                }
+                              }}
+                              placeholder="ENTER CODE"
+                              aria-label="Discount coupon code"
+                              className="flex-1 h-10 px-3 text-xs font-mono font-semibold uppercase bg-[#fafafa] border border-[#d8d8d8] rounded-lg focus:outline-none focus:border-foreground focus:bg-white transition-all placeholder:text-muted-foreground/50 placeholder:font-sans placeholder:font-normal"
+                            />
+                            <Button
+                              type="button"
+                              onClick={() => applyCoupon()}
+                              disabled={applyingCoupon || !couponCode.trim()}
+                              className="h-10 px-5 bg-foreground text-background hover:bg-foreground/90 text-xs font-bold uppercase tracking-wider rounded-lg shrink-0 transition-transform active:scale-95 disabled:opacity-50"
+                            >
+                              {applyingCoupon ? (
+                                <span className="w-3.5 h-3.5 border-2 border-background border-t-transparent rounded-full animate-spin" />
+                              ) : (
+                                "Apply"
+                              )}
+                            </Button>
+                          </div>
+
+                          {couponFeedback && (
+                            <p
+                              className={`text-xs ${
+                                couponFeedback.type === "error"
+                                  ? "text-red-600 font-medium"
+                                  : "text-emerald-700 font-semibold"
+                              }`}
+                            >
+                              {couponFeedback.message}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200/90 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-mono font-bold text-xs uppercase text-foreground tracking-wider">
+                                    {appliedCoupon.code}
+                                  </span>
+                                  <span className="bg-emerald-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase tracking-wider">
+                                    {appliedCoupon.discount_percentage === 100
+                                      ? "100% OFF"
+                                      : appliedCoupon.discount_amount
+                                      ? `-${formatVal(appliedCoupon.discount_amount)}`
+                                      : `${appliedCoupon.discount_percentage}% OFF`}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-emerald-800 font-light mt-0.5">
+                                  Discount applied to order
+                                </p>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={removeCoupon}
+                              className="text-xs text-muted-foreground hover:text-red-600 uppercase font-bold tracking-wider shrink-0 underline decoration-dotted transition-colors px-1 py-0.5"
+                            >
+                              Remove
+                            </button>
+                          </div>
+
+                          {/* Admin-only Test Order Shipping Dropdown (Visible ONLY to Admin profiles) */}
+                          {showAdminTestShippingOption && (
+                            <div className="p-3.5 rounded-lg bg-neutral-900 text-white space-y-2.5 text-xs shadow-sm">
+                              <div className="flex items-center justify-between">
+                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-400 text-black">
+                                  <ShieldCheck className="w-3.5 h-3.5" />
+                                  Admin Only
+                                </span>
+                                <span className="text-[10px] text-neutral-400 font-light">Test Order Shipping Mode</span>
+                              </div>
+
+                              <div>
+                                <label htmlFor="adminTestShippingSelect" className="block text-[11px] font-medium text-neutral-200 mb-1.5">
+                                  Select Test Order Shipping:
+                                </label>
+                                <select
+                                  id="adminTestShippingSelect"
+                                  value={isFreeTestShippingSelected ? "free" : "standard"}
+                                  onChange={(e) => setIsFreeTestShippingSelected(e.target.value === "free")}
+                                  className="w-full text-xs bg-neutral-800 text-white border border-neutral-700 rounded-md px-3 py-2 font-medium focus:outline-none focus:ring-1 focus:ring-amber-400 cursor-pointer"
+                                >
+                                  <option value="free">Option 1: Free Test Shipping (A$0.00) — Total Payable: A$0.00</option>
+                                  <option value="standard">Option 2: Standard Shipping (A$9.50) — Test Shipping Payment</option>
+                                </select>
+                              </div>
+
+                              <p className="text-[10px] text-neutral-400 font-light leading-relaxed">
+                                Visible only to verified admin accounts. Option 1 validates the complete A$0.00 zero-dollar checkout flow without requiring a payment card.
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Compact Price Breakdown: Subtotal → Bundle Savings → Coupon Discount → Shipping → Final Total */}
                     <div className="p-4 sm:p-5 rounded-xl bg-[#fafafa] border border-[#e8e8e8] space-y-2.5">
+                      {/* Row 1: Subtotal */}
                       <div className="flex justify-between text-xs sm:text-sm">
                         <span className="text-muted-foreground font-light">Subtotal</span>
-                        <span className="font-mono font-medium">{formatVal(bundleDiscount > 0 ? rawTotal : total)}</span>
+                        <span className="font-mono font-medium">{formatVal(rawSubtotal)}</span>
                       </div>
-                      {bundleDiscount > 0 && (
+
+                      {/* Row 2: Bundle Savings */}
+                      {bundleSavings > 0 && (
                         <div className="flex justify-between text-xs sm:text-sm text-emerald-600 font-medium">
                           <span className="flex items-center gap-1">
                             <Sparkles className="w-3.5 h-3.5" />
-                            Bundle & Save ({totalItemCount >= 3 ? "3 Serums for A$100" : "Bundle Deal"})
+                            Bundle Savings ({totalItemCount >= 3 ? "3 Serums for A$100" : "Bundle Deal"})
                           </span>
-                          <span className="font-mono">-{formatVal(bundleDiscount)}</span>
+                          <span className="font-mono font-semibold">-{formatVal(bundleSavings)}</span>
                         </div>
                       )}
+
+                      {/* Row 3: Coupon Discount */}
+                      {appliedCoupon && couponDiscount > 0 && (
+                        <div className="flex justify-between text-xs sm:text-sm text-emerald-600 font-medium">
+                          <span className="flex items-center gap-1">
+                            <BadgePercent className="w-3.5 h-3.5" />
+                            Coupon Discount ({appliedCoupon.code})
+                          </span>
+                          <span className="font-mono font-bold">-{formatVal(couponDiscount)}</span>
+                        </div>
+                      )}
+
+                      {/* Row 4: Shipping */}
                       <div className="flex justify-between text-xs sm:text-sm">
                         <span className="text-muted-foreground font-light">Shipping (Australia-Wide)</span>
                         <span className="font-mono">
@@ -1598,8 +1849,10 @@ const Checkout = () => {
                           )}
                         </span>
                       </div>
+
+                      {/* Row 5: Final Total */}
                       <div className="flex justify-between items-end pt-3 border-t border-[#ebebeb]">
-                        <span className="text-sm font-semibold tracking-[0.04em] text-foreground">Total Due</span>
+                        <span className="text-sm font-semibold tracking-[0.04em] text-foreground">Final Total</span>
                         <div className="text-right">
                           <span className="block text-xl font-bold font-mono text-foreground">{formatVal(grandTotal)}</span>
                           <span className="text-[10px] text-emerald-600 font-light tracking-wide">Inclusive of GST</span>
@@ -1704,18 +1957,40 @@ const Checkout = () => {
                     </div>
 
                     {/* Final summary highlight */}
-                    <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-center justify-between">
-                      <div>
-                        <p className="text-[10px] font-bold tracking-wider uppercase text-emerald-800">
-                          Amount to Pay
-                        </p>
-                        <p className="text-xs text-muted-foreground font-light">
-                          Australia Delivery · GST Included
-                        </p>
+                    <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-[10px] font-bold tracking-wider uppercase text-emerald-800">
+                            Amount to Pay
+                          </p>
+                          <p className="text-xs text-muted-foreground font-light">
+                            Australia Delivery · GST Included
+                          </p>
+                        </div>
+                        <span className="text-2xl font-mono font-extrabold text-foreground">
+                          {formatVal(grandTotal)}
+                        </span>
                       </div>
-                      <span className="text-2xl font-mono font-extrabold text-foreground">
-                        {formatVal(grandTotal)}
-                      </span>
+
+                      {appliedCoupon && (
+                        <div className="pt-2 border-t border-emerald-200/60 flex items-center justify-between text-xs text-emerald-800">
+                          <span className="flex items-center gap-1 font-medium">
+                            <BadgePercent className="w-3.5 h-3.5" />
+                            Coupon Applied: {appliedCoupon.code}
+                          </span>
+                          <span className="font-mono font-bold">
+                            {appliedCoupon.discount_percentage === 100
+                              ? "100% OFF"
+                              : `-${formatVal(couponDiscount)}`}
+                          </span>
+                        </div>
+                      )}
+
+                      {grandTotal === 0 && (
+                        <p className="text-[11px] text-emerald-700 font-medium">
+                          Authorized 100% free test order — no card charge required.
+                        </p>
+                      )}
                     </div>
 
                     {/* Action CTA */}
@@ -1730,6 +2005,13 @@ const Checkout = () => {
                           <span className="flex items-center justify-center gap-2 text-center">
                             <span className="w-4 h-4 border-2 border-background border-t-transparent rounded-full animate-spin shrink-0" />
                             Connecting to Stripe...
+                          </span>
+                        ) : grandTotal === 0 ? (
+                          <span className="flex items-center justify-center gap-2 text-center">
+                            <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-400" />
+                            <span>Complete Free Order</span>
+                            <span className="opacity-50">·</span>
+                            <span className="font-mono">A$0.00</span>
                           </span>
                         ) : (
                           <span className="flex items-center justify-center gap-2 text-center">

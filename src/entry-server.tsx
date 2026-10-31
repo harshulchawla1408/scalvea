@@ -9,7 +9,7 @@
  * imports ensure the full page tree renders in a single synchronous pass.
  */
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -33,8 +33,6 @@ import ShippingPolicy from "./pages/ShippingPolicy";
 import ReturnsPolicy from "./pages/ReturnsPolicy";
 import PaymentPolicy from "./pages/PaymentPolicy";
 import CancellationPolicy from "./pages/CancellationPolicy";
-import VideoList from "./pages/VideoList";
-import VideoWatch from "./pages/VideoWatch";
 import NotFound from "./pages/NotFound";
 
 import { AuthProvider } from "./contexts/AuthContext";
@@ -60,8 +58,10 @@ const ServerRoutes = () => (
     <Route path="/blogs/postpartum-hair-loss" element={<Navigate replace to="/blogs/postpartum-hair-loss-whats-normal-and-whats-not" />} />
     <Route path="/blogs/stress-hair-loss" element={<Navigate replace to="/blogs/how-stress-actually-affects-your-hair" />} />
     <Route path="/blogs/why-is-my-hair-thinning" element={<Navigate replace to="/blogs/why-is-my-hair-thinning-7-real-causes" />} />
-    <Route path="/videos" element={<VideoList />} />
-    <Route path="/videos/:slug" element={<VideoWatch />} />
+    {/* Retired video pages: relevant replacement redirects (hub /videos falls through to NotFound 404) */}
+    <Route path="/videos/about-scalvea-brand-story" element={<Navigate replace to="/about" />} />
+    <Route path="/videos/follicle-8-application-guide" element={<Navigate replace to="/product/follicle-8-hair-growth-serum" />} />
+    <Route path="/videos/scalvea-hair-growth-science-showcase" element={<Navigate replace to="/shop" />} />
     <Route path="/contact" element={<Contact />} />
     <Route path="/faq" element={<FAQ />} />
     <Route path="/faqs" element={<Navigate replace to="/faq" />} />
@@ -91,7 +91,7 @@ export function render(url: string): string {
     },
   });
 
-  const html = renderToStaticMarkup(
+  const html = renderToString(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <CountryProvider>

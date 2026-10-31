@@ -182,12 +182,16 @@ async function fetchEdgeGeolocation(): Promise<CountryType | null> {
     // Trace failed
   }
 
+  // Fallback hint: Timezone detection if edge endpoints are unavailable
+  const tzCountry = detectCountryFromTimezone();
+  if (tzCountry === "india") return "india";
+
   return null;
 }
 
 /**
  * Resolve the initial country synchronously to prevent layout shifts and currency flickering.
- * Priority: Manual choice > Stored auto-choice > Edge environment > Timezone > Default (Australia)
+ * Priority: Stored choice > Edge environment > Default (Australia to match SSR prerender)
  */
 function resolveInitialCountry(): CountryType {
   if (typeof window === 'undefined') return 'australia';
@@ -199,14 +203,11 @@ function resolveInitialCountry(): CountryType {
     if (cleaned === "australia" || cleaned === "aud") return "australia";
   }
 
-  // Immediate synchronous edge environment check
+  // Immediate synchronous edge environment check (cookie/injected global)
   const envCountry = detectCountryFromEdgeEnvironment();
   if (envCountry) return envCountry;
 
-  // Secondary hint: Timezone
-  const tzCountry = detectCountryFromTimezone();
-  if (tzCountry === "india") return "india";
-
+  // Default to Australia to match prerendered HTML exactly (zero hydration mismatch / zero hero image swap)
   return "australia";
 }
 
@@ -246,12 +247,18 @@ export const CountryProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    supabase
-      .from("country_settings")
-      .select("*")
-      .eq("is_enabled", true)
-      .then(({ data }) => {
-        if (data && data.length > 0) {
+    let isCancelled = false;
+
+    const fetchCountrySettings = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("country_settings")
+          .select("*")
+          .eq("is_enabled", true);
+
+        if (isCancelled) return;
+
+        if (!error && data && data.length > 0) {
           // Keep only India and Australia in the settings list and override tax & shipping
           const filtered = (data as unknown as CountrySettings[])
             .map((c) => {
@@ -278,12 +285,22 @@ export const CountryProvider = ({ children }: { children: ReactNode }) => {
         } else {
           setAllCountries([COUNTRY_FALLBACKS.australia, COUNTRY_FALLBACKS.india]);
         }
-        setLoading(false);
-      })
-      .catch(() => {
-        setAllCountries([COUNTRY_FALLBACKS.australia, COUNTRY_FALLBACKS.india]);
-        setLoading(false);
-      });
+      } catch {
+        if (!isCancelled) {
+          setAllCountries([COUNTRY_FALLBACKS.australia, COUNTRY_FALLBACKS.india]);
+        }
+      } finally {
+        if (!isCancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchCountrySettings();
+
+    return () => {
+      isCancelled = true;
+    };
   }, []);
 
   const setSelectedCountry = (c: CountryType, isManualChoice = true) => {

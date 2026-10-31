@@ -139,7 +139,6 @@ const Footer = () => {
               <ul className="space-y-3.5 text-[15px] text-neutral-300 font-normal">
                 <FooterLink to="/about">About Us</FooterLink>
                 <FooterLink to="/blogs">Blog</FooterLink>
-                <FooterLink to="/videos">Video Guides</FooterLink>
                 <FooterLink to="/faq">FAQs</FooterLink>
                 <FooterLink to="/terms-of-service">Terms &amp; Conditions</FooterLink>
               </ul>

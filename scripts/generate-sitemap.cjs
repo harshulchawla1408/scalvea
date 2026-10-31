@@ -36,7 +36,6 @@ const staticRoutesConfig = [
   { path: '/about',                priority: '0.8', changefreq: 'weekly',  source: 'src/pages/About.tsx' },
   { path: '/contact',              priority: '0.8', changefreq: 'weekly',  source: 'src/pages/Contact.tsx' },
   { path: '/blogs',                priority: '0.8', changefreq: 'daily',   source: 'src/pages/BlogList.tsx' },
-  { path: '/videos',               priority: '0.8', changefreq: 'weekly',  source: 'src/pages/VideoList.tsx' },
   { path: '/faq',                  priority: '0.7', changefreq: 'weekly',  source: 'src/pages/FAQ.tsx' },
   { path: '/shipping-policy',      priority: '0.5', changefreq: 'monthly', source: 'src/pages/ShippingPolicy.tsx' },
   { path: '/returns-policy',       priority: '0.5', changefreq: 'monthly', source: 'src/pages/ReturnsPolicy.tsx' },
@@ -44,52 +43,6 @@ const staticRoutesConfig = [
   { path: '/terms-of-service',     priority: '0.5', changefreq: 'monthly', source: 'src/pages/TermsOfService.tsx' },
   { path: '/payment-policy',       priority: '0.5', changefreq: 'monthly', source: 'src/pages/PaymentPolicy.tsx' },
   { path: '/cancellation-policy',  priority: '0.5', changefreq: 'monthly', source: 'src/pages/CancellationPolicy.tsx' },
-];
-
-// Dedicated video watch pages
-const videoWatchRoutes = [
-  {
-    path: '/videos/follicle-8-application-guide',
-    priority: '0.8',
-    changefreq: 'monthly',
-    lastmod: '2026-09-01',
-    video: {
-      title: 'How to Apply Scalvea Follicle 8 Hair Growth Serum — Demonstration & Routine Guide',
-      description: 'Watch how to apply Scalvea Follicle 8 Hair Growth Serum featuring 4% Anagain, 3% Redensyl, 3% Baicapil, and 3% Procapil.',
-      contentUrl: 'https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/Videos/Reel4.mp4',
-      thumbnailUrl: `${HOSTNAME}/og-image.webp`,
-      duration: 45,
-      uploadDate: '2026-09-01T08:00:00+00:00'
-    }
-  },
-  {
-    path: '/videos/scalvea-hair-growth-science-showcase',
-    priority: '0.8',
-    changefreq: 'monthly',
-    lastmod: '2026-09-05',
-    video: {
-      title: 'Scalvea Hair & Scalp Care — Formulation & Active Ingredients Showcase',
-      description: 'Explore Scalvea science-backed hair growth and scalp revitalization solutions.',
-      contentUrl: 'https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/Videos/demanded.mp4',
-      thumbnailUrl: `${HOSTNAME}/og-image.webp`,
-      duration: 30,
-      uploadDate: '2026-09-05T08:00:00+00:00'
-    }
-  },
-  {
-    path: '/videos/about-scalvea-brand-story',
-    priority: '0.7',
-    changefreq: 'monthly',
-    lastmod: '2026-09-01',
-    video: {
-      title: 'The Scalvea Story — Australian Science Meets Daily Hair Wellness',
-      description: 'Our journey, philosophy, and dedication to transparent, clinically inspired formulations.',
-      contentUrl: 'https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/Videos/About.mp4',
-      thumbnailUrl: `${HOSTNAME}/og-image.webp`,
-      duration: 60,
-      uploadDate: '2026-09-01T08:00:00+00:00'
-    }
-  }
 ];
 
 function getBlogRoutes() {
@@ -187,15 +140,7 @@ async function buildSitemap() {
   // 3. Product routes
   const productRoutes = await getProductRoutes();
 
-  // 4. Video watch page routes
-  const videoRoutes = videoWatchRoutes.map(v => ({
-    path: v.path,
-    priority: v.priority,
-    changefreq: v.changefreq,
-    lastmod: v.lastmod
-  }));
-
-  const allRoutes = [...staticRoutes, ...productRoutes, ...videoRoutes, ...blogRoutes];
+  const allRoutes = [...staticRoutes, ...productRoutes, ...blogRoutes];
 
   // Deduplicate and filter non-canonical
   const seenPaths = new Set();
@@ -223,31 +168,6 @@ async function buildSitemap() {
 
   xml += '</urlset>\n';
 
-  // ── Build Video sitemap.xml ──────────────────────────────────────────────
-  // Uses dedicated watch pages (/videos/[slug]) as <loc>, content_loc as direct media
-  // Omits player_loc to guarantee 0% conflict with parent loc
-  let videoXml = '<?xml version="1.0" encoding="UTF-8"?>\n';
-  videoXml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n';
-  videoXml += '        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n';
-
-  videoWatchRoutes.forEach(v => {
-    xml += '';
-    videoXml += '  <url>\n';
-    videoXml += `    <loc>${HOSTNAME}${v.path}</loc>\n`;
-    videoXml += '    <video:video>\n';
-    videoXml += `      <video:thumbnail_loc>${escapeXml(v.video.thumbnailUrl)}</video:thumbnail_loc>\n`;
-    videoXml += `      <video:title>${escapeXml(v.video.title)}</video:title>\n`;
-    videoXml += `      <video:description>${escapeXml(v.video.description)}</video:description>\n`;
-    videoXml += `      <video:content_loc>${escapeXml(v.video.contentUrl)}</video:content_loc>\n`;
-    videoXml += `      <video:duration>${v.video.duration}</video:duration>\n`;
-    videoXml += `      <video:publication_date>${v.video.uploadDate}</video:publication_date>\n`;
-    videoXml += '      <video:family_friendly>yes</video:family_friendly>\n';
-    videoXml += '    </video:video>\n';
-    videoXml += '  </url>\n';
-  });
-
-  videoXml += '</urlset>\n';
-
   // ── Write output to both dist/ and public/ ────────────────────────────────
   const distDir = path.resolve(__dirname, '../dist');
   const publicDir = path.resolve(__dirname, '../public');
@@ -262,11 +182,17 @@ async function buildSitemap() {
   console.log(`[sitemap] ✓ sitemap.xml generated with ${canonicalRoutes.length} canonical URLs.`);
   console.log(`          Written to: dist/sitemap.xml & public/sitemap.xml`);
 
-  // Write video-sitemap.xml to both locations
-  fs.writeFileSync(path.join(distDir, 'video-sitemap.xml'), videoXml, 'utf8');
-  fs.writeFileSync(path.join(publicDir, 'video-sitemap.xml'), videoXml, 'utf8');
-  console.log(`[sitemap] ✓ video-sitemap.xml generated with ${videoWatchRoutes.length} compliant video watch entries.`);
-  console.log(`          Written to: dist/video-sitemap.xml & public/video-sitemap.xml`);
+  // Clean up obsolete video-sitemap.xml from both locations
+  const pubVideoSitemap = path.join(publicDir, 'video-sitemap.xml');
+  const distVideoSitemap = path.join(distDir, 'video-sitemap.xml');
+  if (fs.existsSync(pubVideoSitemap)) {
+    fs.unlinkSync(pubVideoSitemap);
+    console.log('[sitemap] ✓ Removed obsolete public/video-sitemap.xml');
+  }
+  if (fs.existsSync(distVideoSitemap)) {
+    fs.unlinkSync(distVideoSitemap);
+    console.log('[sitemap] ✓ Removed obsolete dist/video-sitemap.xml');
+  }
 
   // Ensure robots.txt is present in dist
   const robotsSrc = path.join(publicDir, 'robots.txt');

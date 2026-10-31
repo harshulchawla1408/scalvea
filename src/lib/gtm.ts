@@ -280,6 +280,22 @@ export function trackGtmBeginCheckout(params: {
 export function trackGtmPurchase(order: GtmOrderInput): boolean {
   if (!order?.id) return false;
 
+  // Exclude test orders ($0 total, TEST coupon, test flags) from GA4 ecommerce purchase reporting
+  const isTest =
+    Number(order.total_amount || 0) <= 0 ||
+    order.coupon_code === "TEST100" ||
+    order.coupon_code === "ASHI100" ||
+    order.coupon_code?.toUpperCase()?.startsWith("TEST") ||
+    Boolean((order as any).is_test) ||
+    Boolean((order as any).notes?.includes("TEST")) ||
+    (Number((order as any).discount_amount || 0) > 0 && Number((order as any).discount_amount) >= Number((order as any).subtotal || 0)) ||
+    (Array.isArray((order as any).data_quality_flags) && (order as any).data_quality_flags.includes("TEST_ORDER"));
+
+  if (isTest) {
+    console.log("[GTM] Test order excluded from GA4 Purchase tracking:", order.id);
+    return false;
+  }
+
   const dedupeKey = `gtm_purchase_${order.id}`;
 
   // Skip if already tracked in this browser session

@@ -18,7 +18,7 @@ import {
   Minus, Plus, Heart, Star, Share2, ShoppingBag, Check,
   ChevronDown, ChevronRight, Truck, Lock, FlaskConical, MessageCircle,
   Leaf, Award, Zap, Droplets, Sparkles, Shield, Clock, ChevronLeft,
-  Volume2, VolumeX, Play, ExternalLink, ArrowRight,
+  Volume2, VolumeX, Play, ExternalLink,
 } from "lucide-react";
 import { useSEO } from "@/hooks/useSEO";
 import { supabase } from "@/integrations/supabase/client";
@@ -1007,18 +1007,6 @@ const ProductDetail = () => {
                       {icon}<span>{label}</span>
                     </div>
                   ))}
-                </div>
-
-                {/* Educational Video Guide Link */}
-                <div className="pt-2">
-                  <Link
-                    to={product.id.includes("follicle") ? "/videos/follicle-8-application-guide" : "/videos/scalvea-hair-growth-science-showcase"}
-                    className="inline-flex items-center gap-1.5 text-xs text-neutral-600 hover:text-black font-medium transition-colors"
-                  >
-                    <Play className="h-3 w-3 fill-neutral-700" />
-                    <span>Watch application &amp; routine video guide</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
                 </div>
               </div>
 

@@ -360,10 +360,18 @@
 
 /* Hero Carousel Progress Bar */
 @keyframes slideProgress {
-  from { width: 0%; }
-  to { width: 100%; }
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 .animate-slide-progress {
+  transform-origin: left;
   animation: slideProgress 8s linear forwards;
+  will-change: transform;
 }
 
+
+/* Content visibility optimization for below-the-fold sections */
+.content-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 700px;
+}

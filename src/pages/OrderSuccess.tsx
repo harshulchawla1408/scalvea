@@ -83,8 +83,11 @@ const OrderSuccess = () => {
       localStorage.removeItem("scalvea_auth_return_to");
     } catch (_) {}
 
-    // ── 1. Direct load: Stripe session_id or local UUID ───────────────────
+    // ── 1. Direct load: Stripe session_id or local UUID (with retry polling) ───
     if (sessionId || orderId) {
+      let stripeRetries = 0;
+      const maxStripeRetries = 10; // 10 × 1.2s = ~12s
+
       const fetchOrder = async () => {
         try {
           let q = supabase.from("orders").select("*, order_items(*)");
@@ -97,19 +100,31 @@ const OrderSuccess = () => {
           if (data) {
             setOrder(data);
             clearCart();
-            // ── Meta Pixel & GTM GA4: Purchase ──
+            setLoading(false);
+            // ── Meta Pixel & GTM GA4: Purchase (test orders safely excluded inside tracking utilities) ──
             if (!purchaseTracked.current) {
               purchaseTracked.current = true;
               trackPurchase(data);
               trackGtmPurchase(data);
             }
+            return;
+          }
+
+          if (stripeRetries < maxStripeRetries) {
+            stripeRetries++;
+            setTimeout(fetchOrder, 1200);
           } else {
+            setLoading(false);
             navigate("/order-failed?reason=failed");
           }
         } catch (err: any) {
-          navigate("/order-failed?reason=failed");
-        } finally {
-          setLoading(false);
+          if (stripeRetries < maxStripeRetries) {
+            stripeRetries++;
+            setTimeout(fetchOrder, 1200);
+          } else {
+            setLoading(false);
+            navigate("/order-failed?reason=failed");
+          }
         }
       };
       fetchOrder();
@@ -597,6 +612,15 @@ const OrderSuccess = () => {
                         </span>
                       </div>
                     </div>
+
+                    {(order.coupon_code === "TEST100" || order.coupon_code === "ASHI100" || order.notes?.includes("TEST") || Number(order.total_amount) === 0 || (Number(order.discount_amount) > 0 && Number(order.discount_amount) >= Number(order.subtotal))) && (
+                      <div className="mt-3 p-2.5 rounded-lg bg-neutral-900 text-white text-[11px] flex items-center justify-between">
+                        <span className="font-mono font-medium">Authorized Test Order</span>
+                        <span className="bg-white/20 text-white px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider">
+                          Excluded from fulfillment
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Payment Method Badge */}

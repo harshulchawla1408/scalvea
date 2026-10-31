@@ -131,11 +131,10 @@ const Index = () => {
   const [email, setEmail] = useState("");
   
   const slides = useMemo(() => [
-    selectedCountry === "india"
-      ? { lapSet: indlapSet, mobSet: indmobSet, alt: "Scalvea India Routine & Bundles", link: "/shop" }
-      : { lapSet: auslapSet, mobSet: ausmobSet, alt: "Scalvea Australia Routine & Bundles", link: "/shop" },
+    { lapSet: auslapSet, mobSet: ausmobSet, alt: "Scalvea Scientific Haircare Routine & Bundles", link: "/shop" },
+    { lapSet: indlapSet, mobSet: indmobSet, alt: "Scalvea India Routine & Bundles", link: "/shop" },
     ...BASE_SLIDES,
-  ], [selectedCountry]);
+  ], []);
 
   const [currentSlide, setCurrentSlide] = useState(0);
   const [loadedCount, setLoadedCount] = useState(1);
@@ -147,16 +146,16 @@ const Index = () => {
 
   // Progressive slide loading:
   // Initial render: ONLY slide 0 is mounted (zero competing image downloads during LCP).
-  // At 2.5s: mount slide 1 so it is preloaded well before 8s transition.
-  // At 6s: mount all remaining slides.
+  // At 4.5s: mount slide 1 so it is preloaded well before 8s transition.
+  // At 7s: mount all remaining slides.
   useEffect(() => {
     const t1 = setTimeout(() => {
       setLoadedCount((prev) => Math.max(prev, 2));
-    }, 2500);
+    }, 4500);
 
     const t2 = setTimeout(() => {
       setLoadedCount(slides.length);
-    }, 6000);
+    }, 7000);
 
     return () => {
       clearTimeout(t1);
@@ -271,7 +270,7 @@ const Index = () => {
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
         >
-          <div className="w-full relative overflow-hidden max-h-[calc(100vh-116px)] md:max-h-[calc(100vh-128px)] lg:max-h-[calc(100vh-74px)]">
+          <div className="w-full relative overflow-hidden max-h-[calc(100vh-116px)] md:max-h-[calc(100vh-128px)] lg:max-h-[calc(100vh-74px)] aspect-[1080/1350] md:aspect-[1440/628]">
             {slides.map((slide, idx) => {
               const isFirst = idx === 0;
               const isMounted = idx < loadedCount;
@@ -279,7 +278,7 @@ const Index = () => {
                 <div
                   key={idx}
                   className={`${
-                    isFirst ? "relative" : "absolute inset-0"
+                    isFirst ? "relative w-full h-full" : "absolute inset-0"
                   } ${
                     isFirst
                       ? (currentSlide === 0 ? "opacity-100 z-10" : "opacity-0 z-0 transition-opacity ease-in-out")
@@ -288,7 +287,7 @@ const Index = () => {
                   style={isFirst ? undefined : { transitionDuration: "800ms" }}
                 >
                   {isMounted ? (
-                    <picture className="block lg:pt-5 w-full">
+                    <picture className="block lg:pt-5 w-full h-full">
                       <source
                         media="(max-width: 768px)"
                         srcSet={slide.mobSet.srcSet}
@@ -306,7 +305,7 @@ const Index = () => {
                         loading={isFirst ? "eager" : "lazy"}
                         fetchpriority={isFirst ? "high" : "low"}
                         decoding={isFirst ? "sync" : "async"}
-                        className="w-full object-cover object-center block max-h-[calc(100vh-116px)] md:max-h-[calc(100vh-128px)] lg:max-h-[calc(100vh-74px)] h-auto pointer-events-none"
+                        className="w-full h-full object-cover object-center block max-h-[calc(100vh-116px)] md:max-h-[calc(100vh-128px)] lg:max-h-[calc(100vh-74px)] pointer-events-none"
                       />
                     </picture>
                   ) : (
@@ -389,10 +388,12 @@ const Index = () => {
       <ShopByConcern />
 
       {/* SCALVEA IN MOTION — Editorial Video Carousel */}
-      <ScalveaInMotion />
+      <div className="content-auto">
+        <ScalveaInMotion />
+      </div>
 
       {/* 3. FOLLICLE 8 PREMIUM SHOWCASE SECTION */}
-      <section id="ingredients" className="bg-light-grid py-6 md:py-8 lg:py-10 overflow-hidden border-t border-border/30 relative select-none">
+      <section id="ingredients" className="content-auto bg-light-grid py-6 md:py-8 lg:py-10 overflow-hidden border-t border-border/30 relative select-none">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 relative z-10">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-8 lg:gap-12 items-stretch">
             
@@ -471,10 +472,12 @@ const Index = () => {
       </section>
 
       {/* PRODUCT IN DEMAND SECTION */}
-      <ProductInDemand />
+      <div className="content-auto">
+        <ProductInDemand />
+      </div>
 
       {/* 4. SCALPA-5 PREMIUM SHOWCASE SECTION */}
-      <section className="bg-light-grid py-6 md:py-8 lg:py-10 overflow-hidden border-t border-border/30 relative select-none">
+      <section className="content-auto bg-light-grid py-6 md:py-8 lg:py-10 overflow-hidden border-t border-border/30 relative select-none">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 relative z-10">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-8 lg:gap-12 items-stretch">
             
@@ -559,7 +562,7 @@ const Index = () => {
       </section>
 
       {/* OUR SCIENCE FEATURES GRID SECTION */}
-      <section className="bg-light-grid py-12 sm:py-16 md:py-20 lg:py-24 overflow-hidden border-t border-border/30 relative select-none">
+      <section className="content-auto bg-light-grid py-12 sm:py-16 md:py-20 lg:py-24 overflow-hidden border-t border-border/30 relative select-none">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           
           {/* Header */}
@@ -641,7 +644,7 @@ const Index = () => {
       </section>
 
       {/* 7. LIFESTYLE / CTA SECTION – Full Background Image Editorial */}
-      <section className="bg-[#F4F4F2] py-12 md:py-16 lg:py-20 overflow-hidden relative">
+      <section className="content-auto bg-[#F4F4F2] py-12 md:py-16 lg:py-20 overflow-hidden relative">
         <div className="max-w-7xl mx-auto px-6 lg:px-16">
           <div
             className="relative rounded-[28px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.22)] min-h-[580px] md:min-h-[680px] lg:min-h-[740px] flex flex-col justify-end"
@@ -798,7 +801,9 @@ const Index = () => {
       </section>
 
       {/* AMAZON STORES SECTION */}
-      <AmazonStoresSection />
+      <div className="content-auto">
+        <AmazonStoresSection />
+      </div>
 
       </main>
 

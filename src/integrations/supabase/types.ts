@@ -142,38 +142,95 @@ export type Database = {
         }
         Relationships: []
       }
+      country_settings: {
+        Row: {
+          country: string
+          created_at: string | null
+          currency: string
+          currency_symbol: string
+          delivery_time: string | null
+          free_shipping_above: number | null
+          id: string
+          is_enabled: boolean | null
+          shipping_charge: number | null
+          tax_percentage: number | null
+        }
+        Insert: {
+          country: string
+          created_at?: string | null
+          currency: string
+          currency_symbol?: string
+          delivery_time?: string | null
+          free_shipping_above?: number | null
+          id?: string
+          is_enabled?: boolean | null
+          shipping_charge?: number | null
+          tax_percentage?: number | null
+        }
+        Update: {
+          country?: string
+          created_at?: string | null
+          currency?: string
+          currency_symbol?: string
+          delivery_time?: string | null
+          free_shipping_above?: number | null
+          id?: string
+          is_enabled?: boolean | null
+          shipping_charge?: number | null
+          tax_percentage?: number | null
+        }
+        Relationships: []
+      }
       coupons: {
         Row: {
+          applicable_products: string[] | null
           code: string
           country: string | null
           created_at: string | null
+          description: string | null
+          discount_amount: number | null
           discount_percentage: number
+          discount_type: string | null
           expires_at: string | null
+          free_shipping: boolean | null
           id: string
           is_active: boolean | null
           max_usage: number | null
+          min_spend: number | null
           usage_count: number | null
         }
         Insert: {
+          applicable_products?: string[] | null
           code: string
           country?: string | null
           created_at?: string | null
+          description?: string | null
+          discount_amount?: number | null
           discount_percentage?: number
+          discount_type?: string | null
           expires_at?: string | null
+          free_shipping?: boolean | null
           id?: string
           is_active?: boolean | null
           max_usage?: number | null
+          min_spend?: number | null
           usage_count?: number | null
         }
         Update: {
+          applicable_products?: string[] | null
           code?: string
           country?: string | null
           created_at?: string | null
+          description?: string | null
+          discount_amount?: number | null
           discount_percentage?: number
+          discount_type?: string | null
           expires_at?: string | null
+          free_shipping?: boolean | null
           id?: string
           is_active?: boolean | null
           max_usage?: number | null
+          min_spend?: number | null
           usage_count?: number | null
         }
         Relationships: []

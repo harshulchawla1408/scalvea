@@ -16,7 +16,9 @@ import {
   ArrowUpDown,
   Filter,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Tag,
+  ShieldCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -915,6 +917,18 @@ const AdminOrders = () => {
                             <PenLine className="h-3 w-3" /> Manual
                           </span>
                         )}
+                        {/* Coupon badge */}
+                        {order.coupon_code && (
+                          <span className="inline-flex items-center gap-1 text-xs tracking-wider uppercase font-semibold bg-emerald-100 text-emerald-950 border border-emerald-300 px-2.5 py-0.5">
+                            <Tag className="h-3 w-3 text-emerald-700" /> {order.coupon_code} {Number(order.discount_amount) > 0 ? `(-${fmt(Number(order.discount_amount))})` : ""}
+                          </span>
+                        )}
+                        {/* Test Order badge */}
+                        {(order.coupon_code === "TEST100" || order.coupon_code === "ASHI100" || (order.notes && order.notes.includes("TEST")) || Number(order.total_amount || 0) === 0 || (Number(order.discount_amount || 0) > 0 && Number(order.discount_amount) >= Number(order.subtotal || 0)) || (Array.isArray(order.data_quality_flags) && order.data_quality_flags.includes("TEST_ORDER"))) && (
+                          <span className="inline-flex items-center gap-1 text-xs tracking-wider uppercase font-bold bg-neutral-900 text-white border border-black px-2.5 py-0.5">
+                            <ShieldCheck className="h-3 w-3 text-emerald-400" /> Test Order
+                          </span>
+                        )}
                         {order.sales_channel && order.sales_channel !== "WEBSITE" && (
                           <span className="text-xs tracking-wider uppercase bg-secondary text-black font-semibold border border-border px-2.5 py-0.5">
                             {order.sales_channel}
@@ -994,6 +1008,12 @@ const AdminOrders = () => {
                           <span className="font-mono text-black">{fmt(Number(item.price * item.quantity))}</span>
                         </div>
                       ))
+                    )}
+                    {Number(order.discount_amount) > 0 && (
+                      <div className="flex justify-between items-center text-xs font-semibold text-emerald-700 pt-2 border-t border-neutral-200">
+                        <span>Discount Applied {order.coupon_code ? `(${order.coupon_code})` : ""}</span>
+                        <span className="font-mono font-bold">-{fmt(Number(order.discount_amount))}</span>
+                      </div>
                     )}
                   </div>
 

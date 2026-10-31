@@ -26,9 +26,10 @@ const ProductInDemand = () => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const [showPlayOverlay, setShowPlayOverlay] = useState(false);
+  const [hasIntersected, setHasIntersected] = useState(false);
   const hasTriggeredLoad = useRef(false);
 
-  // Check real reviews from Supabase for Follicle 8
+  // Check real reviews from Supabase for Follicle 8 (only after intersecting to avoid blocking initial load)
   const { data: reviews = [] } = useQuery({
     queryKey: ["product-reviews-demanded", "follicle-8"],
     queryFn: async () => {
@@ -55,6 +56,7 @@ const ProductInDemand = () => {
         return [];
       }
     },
+    enabled: hasIntersected,
     staleTime: 1000 * 60 * 10,
   });
 
@@ -67,23 +69,22 @@ const ProductInDemand = () => {
   useEffect(() => {
     const container = containerRef.current;
     const video = videoRef.current;
-    if (!container || !video) return;
+    if (!container) return;
 
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!video) return;
-
         if (entry.isIntersecting) {
+          setHasIntersected(true);
           // Lazy-load video source on first viewport intersection
-          if (!hasTriggeredLoad.current) {
+          if (video && !hasTriggeredLoad.current) {
             hasTriggeredLoad.current = true;
             video.src = DEMANDED_VIDEO_URL;
             video.load();
           }
 
-          if (!prefersReducedMotion) {
+          if (video && !prefersReducedMotion) {
             video.play()
               .then(() => setIsPlaying(true))
               .catch(() => {
@@ -92,11 +93,13 @@ const ProductInDemand = () => {
           }
         } else {
           // Pause when outside viewport to conserve resources
-          video.pause();
-          setIsPlaying(false);
+          if (video) {
+            video.pause();
+            setIsPlaying(false);
+          }
         }
       },
-      { threshold: 0.2 }
+      { threshold: 0.1, rootMargin: "200px" }
     );
 
     observer.observe(container);

@@ -77,6 +77,7 @@ export interface NormalizedOrder {
   created_by_admin: string | null;
   admin_created_at: string | null;
   admin_notes: string | null;
+  notes?: string | null;
   manual_payment_method: string | null;
   edd_date: string | null;
   rto_prediction: string | null;

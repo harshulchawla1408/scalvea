@@ -173,7 +173,14 @@ export function exportMetaCustomAudienceCSV(orders: NormalizedOrder[], filename?
     const notCancelled = !["cancelled", "refunded"].includes((o.order_status || "").toLowerCase());
     const hasValue = Number(o.total_amount || o.total || 0) > 0;
     const hasContact = Boolean(o.customer_email || o.customer_phone);
-    return isPaid && notCancelled && hasValue && hasContact;
+    const isNotTest =
+      o.coupon_code !== "TEST100" &&
+      o.coupon_code !== "ASHI100" &&
+      !o.coupon_code?.toUpperCase()?.startsWith("TEST") &&
+      !(typeof o.notes === "string" && o.notes.includes("TEST")) &&
+      !(Number(o.discount_amount || 0) > 0 && Number(o.discount_amount) >= Number(o.subtotal || 0)) &&
+      !(Array.isArray(o.data_quality_flags) && o.data_quality_flags.includes("TEST_ORDER"));
+    return isPaid && notCancelled && hasValue && hasContact && isNotTest;
   });
 
   const headers = ["email", "phone", "fn", "ln", "ct", "st", "zp", "country", "value", "currency"];

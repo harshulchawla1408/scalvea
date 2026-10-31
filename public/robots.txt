@@ -21,8 +21,6 @@ Allow: /shipping-policy
 Allow: /cancellation-policy
 Allow: /payment-policy
 Allow: /product/
-Allow: /videos
-Allow: /videos/
 
 # ── Block administrative, account, and checkout flows ─────────────────────────
 Disallow: /admin
@@ -47,6 +45,5 @@ Disallow: /*?sortBy=
 
 # ── Sitemap & Agent Catalog References ─────────────────────────────────────────
 Sitemap: https://scalvea.com/sitemap.xml
-Sitemap: https://scalvea.com/video-sitemap.xml
 Agentmap: https://scalvea.com/ai-catalog.json
 Agentmap: https://scalvea.com/.well-known/ai-catalog.json
