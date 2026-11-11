@@ -88,6 +88,8 @@ Deno.serve(async (req) => {
       city,
       state,
       postcode,
+      fbp,
+      fbc,
     } = body;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -475,6 +477,8 @@ Deno.serve(async (req) => {
           shipping_amount:      shippingAmount.toFixed(2),
           discount_amount:      discountAmount.toFixed(2),
           total_amount:         totalAmount.toFixed(2),
+          fbp:                  (fbp || "").substring(0, 500),
+          fbc:                  (fbc || "").substring(0, 500),
         },
       };
 

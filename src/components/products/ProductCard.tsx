@@ -4,6 +4,7 @@ import { Heart, ShoppingBag, Star, Eye } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/contexts/WishlistContext";
 import { useCountry } from "@/contexts/CountryContext";
+import { useSeasonalCampaign } from "@/config/seasonalPromotions";
 import type { DBProduct } from "@/hooks/useProducts";
 import { getOptimizedImageUrl, getOptimizedImageSrcSet, getFallbackProductImageUrl } from "@/utils/imageOptimizer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -55,6 +56,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   const reviewsCount = "reviews_count" in product ? (product as any).reviews_count : undefined;
 
   const { selectedCountry } = useCountry();
+  const { campaign, isLive } = useSeasonalCampaign();
   const currentSellingPrice = selectedCountry === "india" ? priceInr : priceAud;
   const currentMrpPrice = selectedCountry === "india" ? mrpInr : mrpAud;
   const hasDiscount = currentMrpPrice > currentSellingPrice;
@@ -159,19 +161,6 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
                 </span>
               </div>
             )}
-            
-            {/* Badges (LATEST / BEST SELLER) */}
-            {product.badge && (
-              <span className={`absolute top-2.5 left-2.5 text-[8px] sm:text-[9px] font-mono tracking-wider uppercase px-2 py-0.5 rounded font-medium z-10 shadow-2xs ${
-                product.badge.toLowerCase() === 'sale' 
-                  ? "bg-red-600 text-white" 
-                  : product.badge.toLowerCase() === 'new' || product.badge.toLowerCase() === 'latest'
-                  ? "bg-black text-white"
-                  : "bg-black text-white"
-              }`}>
-                {product.badge}
-              </span>
-            )}
 
             {/* Wishlist Button */}
             <button
@@ -214,14 +203,24 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
               {/* Price Component with MRP Support */}
               <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
                 {hasDiscount && (
-                  <span className="font-body font-normal text-[10.5px] sm:text-xs text-neutral-600 line-through">
+                  <span className="font-body font-normal text-[11px] sm:text-xs text-neutral-500 line-through">
                     {formatPrice(mrpAud, mrpInr)}
                   </span>
                 )}
-                <span className="font-body font-bold text-xs sm:text-sm md:text-[15px] text-neutral-900">
+                <span className="font-body font-bold text-sm sm:text-[15px] md:text-base text-neutral-900 tracking-tight">
                   {formatPrice(priceAud, priceInr)}
                 </span>
               </div>
+              {isLive && (
+                <p className="text-[10.5px] sm:text-[11px] font-mono font-medium text-neutral-700 pt-0.5 truncate flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0 inline-block" />
+                  <span>
+                    {selectedCountry === "india"
+                      ? "Festive Special: 20% OFF · Buy 2 Get 1 FREE"
+                      : "Black Friday: 2 for A$69 · 3 for A$100"}
+                  </span>
+                </p>
+              )}
             </div>
           </div>
         </Link>
@@ -231,7 +230,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
           <button
             onClick={handleAddToCart}
             disabled={inventory === 0}
-            className={`w-full text-white bg-black hover:bg-neutral-900 active:scale-[0.98] transition-all text-[11px] sm:text-xs tracking-[0.12em] uppercase h-9 sm:h-10 rounded-lg flex items-center justify-center gap-1.5 sm:gap-2 font-medium shadow-2xs ${
+            className={`w-full text-white bg-black hover:bg-neutral-900 transition-all duration-300 hover:shadow-md hover:scale-[1.01] active:scale-[0.99] text-[11px] sm:text-xs tracking-[0.12em] uppercase h-9 sm:h-10 rounded-lg flex items-center justify-center gap-1.5 sm:gap-2 font-medium shadow-2xs ${
               inventory === 0 ? "bg-neutral-300 cursor-not-allowed opacity-60" : "bg-black"
             }`}
           >
@@ -258,11 +257,6 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
                 height="300"
                 className="max-h-[300px] object-contain"
               />
-              {product.badge && (
-                <span className="absolute top-4 left-4 text-[8px] tracking-[0.2em] uppercase bg-black text-white px-2 py-0.5 font-medium">
-                  {product.badge}
-                </span>
-              )}
             </div>
 
             {/* Right: Info Panels */}

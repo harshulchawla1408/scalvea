@@ -2,6 +2,44 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCountry } from "@/contexts/CountryContext";
 
+import follicle8Main from "@/assets/products/follicle8.webp";
+import follicle8F2 from "@/assets/products/F2.webp";
+import follicle8F3 from "@/assets/products/F3.webp";
+import follicle8F4 from "@/assets/products/F4.webp";
+
+import scalp5Main from "@/assets/products/scalp5.webp";
+import scalp5S2 from "@/assets/products/S2.webp";
+import scalp5S3 from "@/assets/products/S3.webp";
+import scalp5S4 from "@/assets/products/S4.webp";
+
+export const FOLLICLE_8_IMAGES: string[] = [
+  follicle8Main,
+  follicle8F2,
+  follicle8F3,
+  follicle8F4,
+];
+
+export const SCALP_5_IMAGES: string[] = [
+  scalp5Main,
+  scalp5S2,
+  scalp5S3,
+  scalp5S4,
+];
+
+export function getCanonicalProductImages(
+  slugOrName?: string | null,
+  rawImages?: string[] | null
+): string[] {
+  const lower = (slugOrName || "").toLowerCase();
+  if (lower.includes("follicle")) {
+    return FOLLICLE_8_IMAGES;
+  }
+  if (lower.includes("scalp")) {
+    return SCALP_5_IMAGES;
+  }
+  return rawImages && rawImages.length > 0 ? rawImages : [];
+}
+
 export interface DBProduct {
   id: string;
   name: string;
@@ -52,12 +90,7 @@ export const INITIAL_PRODUCTS: DBProduct[] = [
       "1. Apply a few drops daily to a clean, dry scalp.\n2. Gently massage into the scalp and leave on.\n3. Use consistently for best results.",
     key_ingredients: ["Anagain", "Redensyl", "Baicapil", "Procapil"],
     size: "30 mL / 1.01 fl oz",
-    images: [
-      "https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/product-images/products/1786916747760-4yc3rutwbyo.webp",
-      "https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/product-images/products/1786916758993-41c7fbwgp0y.webp",
-      "https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/product-images/products/1786916772073-hzbfhlwa1k9.webp",
-      "https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/product-images/products/1786916778514-hl4q3grn0sd.webp",
-    ],
+    images: FOLLICLE_8_IMAGES,
     is_active: true,
     featured: true,
     badge: "BEST SELLER",
@@ -86,12 +119,7 @@ export const INITIAL_PRODUCTS: DBProduct[] = [
       "1. Apply directly onto a clean, dry scalp before shampooing.\n2. Part your hair into sections and apply a few drops to affected areas.\n3. Massage gently using your fingertips for 2–3 minutes.\n4. Leave on for approximately 1 hour.\n5. Wash thoroughly with a mild shampoo.\n6. Use 3–4 times per week or as recommended for best results.",
     key_ingredients: ["Rosemary Oil", "Piroctone Olamine", "Salicylic Acid", "Vitamin E"],
     size: "30 mL / 1.01 fl oz",
-    images: [
-      "https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/product-images/products/1786916700729-ljfbb8n052q.webp",
-      "https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/product-images/products/1786916707525-lylu7o6oiv8.webp",
-      "https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/product-images/products/1786916721520-rb86f7iii7.webp",
-      "https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/product-images/products/1786916729792-tt9o7nydmga.webp",
-    ],
+    images: SCALP_5_IMAGES,
     is_active: true,
     featured: true,
     badge: "LATEST",
@@ -155,7 +183,7 @@ export function useProducts() {
             how_to_use: p.how_to_use,
             key_ingredients: p.key_ingredients || [],
             size: p.size,
-            images: p.images || [],
+            images: getCanonicalProductImages(p.slug || p.name, p.images),
             is_active,
             featured: p.featured,
             badge: p.badge,
@@ -279,7 +307,7 @@ export function useProduct(slug: string) {
             how_to_use: data.how_to_use,
             key_ingredients: data.key_ingredients || [],
             size: data.size,
-            images: data.images || [],
+            images: getCanonicalProductImages(data.slug || data.name, data.images),
             is_active,
             featured: data.featured,
             badge: data.badge,

@@ -44,6 +44,12 @@ const IMAGE_CONFIGS = [
     sizes: '100vw'
   },
   {
+    name: 'lap3',
+    widths: [1024, 1440, 1920, 2560],
+    quality: 82,
+    sizes: '100vw'
+  },
+  {
     name: 'lap4', // Original width is 1672
     widths: [768, 1024, 1440, 1672],
     quality: 82,
@@ -70,6 +76,12 @@ const IMAGE_CONFIGS = [
   },
   {
     name: 'mob2',
+    widths: [420, 640, 828, 1000],
+    quality: 82,
+    sizes: '100vw'
+  },
+  {
+    name: 'mob3',
     widths: [420, 640, 828, 1000],
     quality: 82,
     sizes: '100vw'

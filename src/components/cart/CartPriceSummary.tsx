@@ -1,5 +1,6 @@
 import React from "react";
 import { Sparkles, ShieldCheck, Truck, Lock } from "lucide-react";
+import { useSeasonalCampaign } from "@/config/seasonalPromotions";
 
 export interface CartPriceSummaryProps {
   rawTotal: number;
@@ -22,6 +23,7 @@ export const CartPriceSummary: React.FC<CartPriceSummaryProps> = ({
   formatPrice,
   compact = false,
 }) => {
+  const { campaign, isActive: isSeasonalActive } = useSeasonalCampaign();
   const finalTotal = total + shipping;
   const isFreeShipping = shipping === 0;
   const auFreeShippingThreshold = 60;
@@ -35,11 +37,33 @@ export const CartPriceSummary: React.FC<CartPriceSummaryProps> = ({
 
       {/* Applied Bundle Discount Pill */}
       {bundleDiscount > 0 && (
-        <div className="flex items-center justify-between text-xs px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">
+        <div
+          className={`flex items-center justify-between text-xs px-3.5 py-2.5 rounded-xl border font-medium ${
+            isSeasonalActive
+              ? isIndia
+                ? "bg-[#FFF8F0] border-[#E6BC79]/60 text-[#671F33]"
+                : "bg-[#FAF8F5] border-[#D8BB86]/60 text-[#151515]"
+              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+          }`}
+        >
           <span className="flex items-center gap-1.5 font-bold">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+            <Sparkles
+              className={`w-3.5 h-3.5 flex-shrink-0 ${
+                isSeasonalActive
+                  ? isIndia
+                    ? "text-[#671F33]"
+                    : "text-[#D8BB86]"
+                  : "text-emerald-600"
+              }`}
+            />
             <span>
-              {isIndia ? "BUY 2, GET 1 FREE Applied" : "Bundle Savings Applied"}
+              {isSeasonalActive && campaign
+                ? isIndia
+                  ? "Festive BUY 2, GET 1 FREE"
+                  : "Black Friday Bundle Deal"
+                : isIndia
+                ? "BUY 2, GET 1 FREE Applied"
+                : "Bundle Savings Applied"}
             </span>
           </span>
           <span className="font-mono font-bold">-{formatPrice(bundleDiscount)}</span>

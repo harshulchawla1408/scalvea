@@ -369,9 +369,184 @@
   will-change: transform;
 }
 
+/* Premium Brand Loading Line */
+@keyframes loadingLine {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-loading-line {
+  width: 100%;
+  animation: loadingLine 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-loading-line {
+    animation: none;
+    transform: translateX(0);
+  }
+}
+
 
 /* Content visibility optimization for below-the-fold sections */
 .content-auto {
   content-visibility: auto;
   contain-intrinsic-size: 1px 700px;
+}
+
+
+/* ==========================================================================
+   Luxury Seasonal Sale Animations (CSS-Only, GPU Accelerated, Zero CLS)
+   ========================================================================== */
+
+/* 1. Subtle Promotional Accent Shimmer (passes across every 7s) */
+@keyframes promoShimmer {
+  0%, 75% {
+    transform: translateX(-160%) skewX(-18deg);
+    opacity: 0;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  92% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.animate-promo-shimmer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.03) 20%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.03) 80%,
+    transparent 100%
+  );
+  animation: promoShimmer 7.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* 2. Soft Pulsing Gold Dot with Breathing Halo */
+@keyframes goldPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+    box-shadow: 0 0 0 0 rgba(216, 187, 134, 0.45);
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+    box-shadow: 0 0 7px 2px rgba(216, 187, 134, 0.4);
+  }
+}
+
+.animate-gold-pulse {
+  animation: goldPulse 2.6s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+
+@keyframes festiveGoldPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+    box-shadow: 0 0 0 0 rgba(230, 188, 121, 0.45);
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+    box-shadow: 0 0 7px 2px rgba(230, 188, 121, 0.4);
+  }
+}
+
+.animate-festive-pulse {
+  animation: festiveGoldPulse 2.6s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+
+/* 3. Seasonal Badge Fade-and-Rise Entrance Animation (Runs once) */
+@keyframes fadeAndRise {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-rise {
+  animation: fadeAndRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* 4. Slow, Subtle Border Shimmer for Seasonal Pill (every 7s) */
+@keyframes borderGleamAu {
+  0%, 75% {
+    border-color: rgba(216, 187, 134, 0.35);
+    box-shadow: 0 0 0 0 rgba(216, 187, 134, 0);
+  }
+  85% {
+    border-color: rgba(216, 187, 134, 0.85);
+    box-shadow: 0 0 12px 1px rgba(216, 187, 134, 0.3);
+  }
+  100% {
+    border-color: rgba(216, 187, 134, 0.35);
+    box-shadow: 0 0 0 0 rgba(216, 187, 134, 0);
+  }
+}
+
+.animate-border-gleam-au {
+  animation: borderGleamAu 7s ease-in-out infinite;
+  will-change: border-color, box-shadow;
+}
+
+@keyframes borderGleamIn {
+  0%, 75% {
+    border-color: rgba(230, 188, 121, 0.35);
+    box-shadow: 0 0 0 0 rgba(230, 188, 121, 0);
+  }
+  85% {
+    border-color: rgba(230, 188, 121, 0.85);
+    box-shadow: 0 0 12px 1px rgba(230, 188, 121, 0.3);
+  }
+  100% {
+    border-color: rgba(230, 188, 121, 0.35);
+    box-shadow: 0 0 0 0 rgba(230, 188, 121, 0);
+  }
+}
+
+.animate-border-gleam-in {
+  animation: borderGleamIn 7s ease-in-out infinite;
+  will-change: border-color, box-shadow;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-promo-shimmer,
+  .animate-gold-pulse,
+  .animate-festive-pulse,
+  .animate-fade-rise,
+  .animate-border-gleam-au,
+  .animate-border-gleam-in {
+    animation: none !important;
+    transform: none !important;
+  }
 }

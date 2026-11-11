@@ -1,5 +1,6 @@
 import React from "react";
 import { Sparkles, Crown, Gem, Check, Plus, ArrowRight, Truck, Gift } from "lucide-react";
+import { useSeasonalCampaign } from "@/config/seasonalPromotions";
 
 export interface CartMilestoneProgressProps {
   serumCount: number;
@@ -28,6 +29,8 @@ export const CartMilestoneProgress: React.FC<CartMilestoneProgressProps> = ({
   isAdding = false,
   compact = false,
 }) => {
+  const { campaign, isLive } = useSeasonalCampaign();
+
   const formatMoney = (val: number) => {
     if (isIndia) {
       return `₹${Math.round(val).toLocaleString("en-IN")}`;
@@ -56,12 +59,13 @@ export const CartMilestoneProgress: React.FC<CartMilestoneProgressProps> = ({
       if (isIndia) {
         const freeScalpUnlocked = hasScalp5;
         return {
-          title: "Diamond Milestone Unlocked",
-          badge: "DIAMOND",
-          badgeColor: "bg-[#0284c7] text-white border-[#0284c7]",
-          cardTheme:
-            "border-[#7dd3fc] bg-gradient-to-br from-[#f0f9ff] via-[#e0f2fe] to-[#bae6fd]/40 text-[#0c4a6e]",
-          iconTheme: "bg-[#0284c7] text-white",
+          title: isLive ? "Festive Diamond Milestone Unlocked" : "Diamond Milestone Unlocked",
+          badge: isLive ? "BUY 2 GET 1 FREE" : "DIAMOND",
+          badgeColor: isLive ? "bg-[#671F33] text-[#FFF8F0] border-[#E6BC79]" : "bg-[#0284c7] text-white border-[#0284c7]",
+          cardTheme: isLive
+            ? "border-[#EED7B8] bg-gradient-to-br from-[#FFFDF9] via-[#FAF3EA] to-[#F5E6D0] text-[#501726]"
+            : "border-[#7dd3fc] bg-gradient-to-br from-[#f0f9ff] via-[#e0f2fe] to-[#bae6fd]/40 text-[#0c4a6e]",
+          iconTheme: isLive ? "bg-[#671F33] text-[#FFF8F0]" : "bg-[#0284c7] text-white",
           subheadline: freeScalpUnlocked
             ? "BUY 2, GET 1 FREE Applied — 1 Scalp-5 Anti Dandruff Hair Serum is 100% FREE!"
             : "Diamond tier reached! Add Scalp-5 Anti Dandruff Serum to claim your FREE gift worth ₹899.",
@@ -78,17 +82,18 @@ export const CartMilestoneProgress: React.FC<CartMilestoneProgressProps> = ({
             ? `You save ${formatMoney(bundleDiscount)} + Free Delivery`
             : "Free Delivery Included";
         return {
-          title: "Diamond Milestone Unlocked",
-          badge: "DIAMOND",
-          badgeColor: "bg-[#1e587d] text-white border-[#1e587d]",
-          cardTheme:
-            "border-[#9ec3dc] bg-gradient-to-br from-[#f0f6fa] via-[#e5f0f8] to-[#d4e6f3] text-[#144260]",
-          iconTheme: "bg-[#1e587d] text-white",
+          title: isLive ? "Black Friday Best Value Unlocked" : "Diamond Milestone Unlocked",
+          badge: isLive ? "3 FOR A$100" : "DIAMOND",
+          badgeColor: isLive ? "bg-[#151515] text-[#D8BB86] border-[#D8BB86]" : "bg-[#1e587d] text-white border-[#1e587d]",
+          cardTheme: isLive
+            ? "border-[#EADCC3] bg-gradient-to-br from-[#FAF8F5] via-[#F4EFE6] to-[#EBE2D3] text-[#151515]"
+            : "border-[#9ec3dc] bg-gradient-to-br from-[#f0f6fa] via-[#e5f0f8] to-[#d4e6f3] text-[#144260]",
+          iconTheme: isLive ? "bg-[#151515] text-[#D8BB86]" : "bg-[#1e587d] text-white",
           subheadline:
             serumCount === 3
               ? `Best-value 3-serum bundle applied: ${promoSubtotal} (Standard: ${normal3Subtotal})`
               : `Best-value bundle applied: ${promoSubtotal} (${serumCount} serums)`,
-          savingsNote: `✓ ${savingsText}`,
+          savingsNote: isLive ? `✓ A$100 Flat Bundle + Free Australian Delivery` : `✓ ${savingsText}`,
           actionPrompt: undefined,
           actionTarget: targetCounterpart,
         };
@@ -99,12 +104,13 @@ export const CartMilestoneProgress: React.FC<CartMilestoneProgressProps> = ({
       // GOLD — 2 serums
       if (isIndia) {
         return {
-          title: "Gold Milestone Unlocked",
-          badge: "GOLD",
-          badgeColor: "bg-[#9a7032] text-white border-[#9a7032]",
-          cardTheme:
-            "border-[#dfcca8] bg-gradient-to-br from-[#fffdf7] via-[#faf4e6] to-[#f4e9cb] text-[#6d4a17]",
-          iconTheme: "bg-[#9a7032] text-white",
+          title: isLive ? "Festive Gold Milestone" : "Gold Milestone Unlocked",
+          badge: isLive ? "FESTIVE SALE" : "GOLD",
+          badgeColor: isLive ? "bg-[#671F33] text-[#FFF8F0] border-[#E6BC79]" : "bg-[#9a7032] text-white border-[#9a7032]",
+          cardTheme: isLive
+            ? "border-[#EED7B8] bg-gradient-to-br from-[#FFFDF9] via-[#FAF3EA] to-[#F5E6D0] text-[#501726]"
+            : "border-[#dfcca8] bg-gradient-to-br from-[#fffdf7] via-[#faf4e6] to-[#f4e9cb] text-[#6d4a17]",
+          iconTheme: isLive ? "bg-[#671F33] text-[#FFF8F0]" : "bg-[#9a7032] text-white",
           subheadline: "Free express delivery across India! Subtotal: " + formatMoney(total),
           savingsNote: "Add 1 more serum to unlock Diamond (BUY 2 GET 1 FREE — Save ₹899)",
           actionPrompt: "Add 1 more for Diamond",
@@ -113,15 +119,16 @@ export const CartMilestoneProgress: React.FC<CartMilestoneProgressProps> = ({
       } else {
         // Australia: 2 x A$34.50 = A$69.00 -> Free delivery qualified (A$60+ threshold)
         return {
-          title: "Gold Milestone Unlocked",
-          badge: "GOLD",
-          badgeColor: "bg-[#8b6528] text-white border-[#8b6528]",
-          cardTheme:
-            "border-[#dfcca8] bg-gradient-to-br from-[#fffdf8] via-[#fbf5e7] to-[#f5ead0] text-[#6c4815]",
-          iconTheme: "bg-[#8b6528] text-white",
+          title: isLive ? "Black Friday Deal Unlocked" : "Gold Milestone Unlocked",
+          badge: isLive ? "2 FOR A$69" : "GOLD",
+          badgeColor: isLive ? "bg-[#151515] text-[#D8BB86] border-[#D8BB86]" : "bg-[#8b6528] text-white border-[#8b6528]",
+          cardTheme: isLive
+            ? "border-[#EADCC3] bg-gradient-to-br from-[#FAF8F5] via-[#F4EFE6] to-[#EBE2D3] text-[#151515]"
+            : "border-[#dfcca8] bg-gradient-to-br from-[#fffdf8] via-[#fbf5e7] to-[#f5ead0] text-[#6c4815]",
+          iconTheme: isLive ? "bg-[#151515] text-[#D8BB86]" : "bg-[#8b6528] text-white",
           subheadline: `Free Australian delivery qualified! Two-serum subtotal: ${formatMoney(total)}`,
-          savingsNote: "Add 1 more serum to unlock Diamond (3 for A$100 — Save A$3.50)!",
-          actionPrompt: "Add 1 more for Diamond",
+          savingsNote: "Add 1 more serum to unlock 3 for A$100 (Save A$20 vs regular price)!",
+          actionPrompt: "Add 1 more for 3 for A$100",
           actionTarget: targetCounterpart,
         };
       }
@@ -130,16 +137,20 @@ export const CartMilestoneProgress: React.FC<CartMilestoneProgressProps> = ({
     if (tier === 1) {
       // SILVER — 1 serum
       return {
-        title: "Silver Milestone Achieved",
-        badge: "SILVER",
-        badgeColor: "bg-[#475569] text-white border-[#475569]",
+        title: isLive ? (isIndia ? "Festive Season Edit" : "Black Friday Edit") : "Silver Milestone Achieved",
+        badge: isLive ? (isIndia ? "20% OFF" : "A$34.50") : "SILVER",
+        badgeColor: isLive
+          ? (isIndia ? "bg-[#671F33] text-[#FFF8F0] border-[#E6BC79]" : "bg-[#151515] text-[#D8BB86] border-[#D8BB86]")
+          : "bg-[#475569] text-white border-[#475569]",
         cardTheme:
           "border-slate-300 bg-gradient-to-br from-slate-50 via-zinc-100/80 to-slate-200/50 text-slate-800",
-        iconTheme: "bg-[#475569] text-white",
+        iconTheme: isLive
+          ? (isIndia ? "bg-[#671F33] text-[#FFF8F0]" : "bg-[#151515] text-[#D8BB86]")
+          : "bg-[#475569] text-white",
         subheadline: `Your routine has started. Product subtotal: ${formatMoney(total)}`,
         savingsNote: isIndia
-          ? "Add 1 more serum to reach Gold & 2 more for BUY 2 GET 1 FREE!"
-          : "Add 1 more serum to reach Gold & unlock Free Australian Delivery!",
+          ? "Use code GET20 for 20% OFF or add 2 more for BUY 2 GET 1 FREE!"
+          : "Add 1 more serum to reach 2 for A$69 & unlock Free Australian Delivery!",
         actionPrompt: isIndia ? "Add 1 more for Gold" : "Add 1 more for Free Delivery",
         actionTarget: targetCounterpart,
       };

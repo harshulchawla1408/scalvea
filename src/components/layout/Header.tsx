@@ -56,8 +56,10 @@ const Header = () => {
   return (
     <>
       <header
-        className={`z-50 transition-all duration-300 sticky top-0 bg-white w-full ${
-          isScrolled ? "shadow-sm border-b border-[#F3F3F3]" : "border-b border-transparent shadow-none"
+        className={`z-50 transition-all duration-300 sticky top-0 bg-white/95 backdrop-blur-md w-full ${
+          isScrolled
+            ? "shadow-[0_8px_30px_rgba(0,0,0,0.08)] border-b border-[#E0E0E0]"
+            : "shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] border-b border-[#EAEAEA]"
         }`}
       >
         <nav className="max-w-8xl mx-auto px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 h-[62px] lg:h-[74px] flex items-center justify-between relative">
@@ -78,8 +80,8 @@ const Header = () => {
             </Link>
           </div>
 
-          {/* Center: Navigation Menu */}
-          <div className="hidden lg:flex items-center justify-center gap-8 xl:gap-10 absolute left-1/2 -translate-x-1/2">
+          {/* Center: Navigation Menu — Perfectly Vertically Centered */}
+          <div className="hidden lg:flex items-center justify-center gap-8 xl:gap-10 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
             {[
               { label: "Shop", path: "/shop" },
               { label: "About Us", path: "/about" },
@@ -91,7 +93,7 @@ const Header = () => {
                 <div key={item.label}>
                   <Link
                     to={item.path}
-                    className={`relative py-2 text-[15px] font-semibold tracking-[0.12em] uppercase text-[#111111] hover:text-black transition-colors duration-250
+                    className={`relative py-0.5 text-[13.5px] font-semibold tracking-[0.12em] uppercase text-[#111111] hover:text-black transition-colors duration-250
                       after:absolute after:bottom-0 after:left-0 after:h-[1.5px] after:bg-[#111111] after:transition-all after:duration-250
                       ${isActive ? "after:w-full" : "after:w-0 hover:after:w-full"}
                     `}
@@ -209,8 +211,8 @@ const Header = () => {
           </div>
         </nav>
 
-        {/* HIGHLIGHTED SHIPPING BANNER */}
-        <ShippingAnnouncementBar />
+        {/* HIGHLIGHTED SHIPPING BANNER (Hidden on homepage for both Australia & India) */}
+        {!isHome && <ShippingAnnouncementBar />}
 
         {/* Search bar drawer */}
         {isSearchOpen && (

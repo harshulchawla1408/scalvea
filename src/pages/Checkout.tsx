@@ -27,8 +27,9 @@ import {
   ArrowLeft,
   Edit2,
 } from "lucide-react";
-import { trackInitiateCheckout } from "@/lib/metaPixel";
+import { trackInitiateCheckout, getMetaCookie } from "@/lib/metaPixel";
 import { trackGtmBeginCheckout } from "@/lib/gtm";
+import { useSeasonalCampaign } from "@/config/seasonalPromotions";
 import prod1 from "@/assets/prod1.webp";
 import prod2 from "@/assets/prod2.webp";
 import paytmSvg from "@/assets/paytm.svg";
@@ -92,12 +93,12 @@ const SCALP5_PRODUCT_IDS = ["scalp-5-anti-dandruff"];
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-/** India — offer cards: GET20 + Free Shipping + BUY 2 GET 1 FREE */
+/** India — Festive Season Special Offer cards (Pure UI showcase; discounts managed by Shiprocket checkout) */
 const IndiaOfferCards = ({ 
   onAddSerum, 
   onAddScalp5, 
   totalItems, 
-  hasScalp5 
+  hasScalp5,
 }: { 
   onAddSerum: () => void; 
   onAddScalp5: () => void; 
@@ -109,33 +110,35 @@ const IndiaOfferCards = ({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <p className="text-[10px] font-bold tracking-[0.16em] uppercase text-muted-foreground">
-          Available Offers
+        <p className="text-[10px] font-bold tracking-[0.16em] uppercase text-[#671F33]">
+          Festive Season Special Offers
         </p>
-        <span className="text-[10px] font-medium text-emerald-700">
-          Applied at checkout
+        <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+          Applied at Shiprocket checkout
         </span>
       </div>
 
-      {/* 1. GET20 Card */}
-      <div className="relative overflow-hidden rounded-xl border-2 border-[#c9a97a]/50 bg-gradient-to-r from-[#fdf6eb] to-[#fefaf3] p-4">
-        <div className="absolute top-0 left-0 w-1 h-full rounded-l-xl bg-[#c9a97a]" />
-        <div className="pl-3 flex items-center gap-3">
-          <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-[#c9a97a]/20 flex items-center justify-center">
-            <BadgePercent className="w-5 h-5 text-[#9a6f30]" strokeWidth={2} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="font-mono text-base font-extrabold text-[#7a5a2a] tracking-widest">GET20</span>
-              <span className="text-xs font-bold text-foreground uppercase tracking-wide">— GET20 FOR ALL ORDERS</span>
+      {/* 1. 20% OFF Card */}
+      <div className="relative overflow-hidden rounded-xl border-2 border-[#E6BC79]/60 bg-gradient-to-r from-[#FFF8F0] to-[#FAF3EA] transition-all p-4">
+        <div className="absolute top-0 left-0 w-1 h-full rounded-l-xl bg-[#671F33]" />
+        <div className="pl-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <div className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center bg-[#F4E5D0]">
+              <BadgePercent className="w-5 h-5 text-[#671F33]" strokeWidth={2} />
             </div>
-            <p className="text-[11px] text-muted-foreground font-light mt-0.5">
-              Get 20% discount on your order
-            </p>
-            <p className="text-[11px] text-emerald-700 mt-1 font-medium flex items-center gap-1">
-              ✓ Automatically applied at final stage
-            </p>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="font-mono text-base font-extrabold text-[#671F33] tracking-widest">20% OFF</span>
+                <span className="text-xs font-bold text-neutral-900 uppercase tracking-wide">— ALL SERUMS</span>
+              </div>
+              <p className="text-[11px] text-neutral-600 font-light mt-0.5">
+                Eligible festive discount calculated automatically during Shiprocket checkout.
+              </p>
+            </div>
           </div>
+          <span className="text-[9px] font-extrabold tracking-wider bg-[#671F33] text-white px-2 py-1 rounded-full uppercase">
+            ACTIVE
+          </span>
         </div>
       </div>
 
@@ -144,22 +147,25 @@ const IndiaOfferCards = ({
         className={`relative overflow-hidden rounded-xl border-2 transition-all p-4 ${
           isQualified
             ? "border-emerald-500/80 bg-gradient-to-r from-[#eef9f1] to-[#f5fbf7]"
-            : "border-emerald-300/60 bg-gradient-to-r from-[#f0faf2] to-[#f5fcf6]"
+            : "border-[#E6BC79]/60 bg-gradient-to-r from-[#FFF8F0] to-[#FAF3EA]"
         }`}
       >
-        <div className="absolute top-0 left-0 w-1 h-full rounded-l-xl bg-emerald-500" />
+        <div
+          className="absolute top-0 left-0 w-1 h-full rounded-l-xl"
+          style={{ backgroundColor: isQualified ? "#10b981" : "#671F33" }}
+        />
         <div className="pl-3">
           <div className="flex items-start gap-3">
             <div
               className={`flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center ${
-                isQualified ? "bg-emerald-600 text-white" : "bg-emerald-100 text-emerald-700"
+                isQualified ? "bg-emerald-600 text-white" : "bg-[#F4E5D0] text-[#671F33]"
               }`}
             >
               <Gift className="w-5 h-5" strokeWidth={2} />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-1 flex-wrap">
-                <span className="text-xs font-extrabold text-emerald-800 uppercase tracking-wide">
+                <span className="text-xs font-extrabold text-neutral-900 uppercase tracking-wide">
                   Buy 2 Get 1 Scalp-5 Serum Free
                 </span>
                 {isQualified && (
@@ -168,8 +174,8 @@ const IndiaOfferCards = ({
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5 font-light">
-                Add any 3 Scalvea serums (incl. Scalp-5) — get 1 Scalp-5 FREE.
+              <p className="text-[11px] text-neutral-600 mt-0.5 font-light">
+                Add any 3 Scalvea serums (incl. Scalp-5) — get 1 Scalp-5 FREE (Save ₹899).
               </p>
               {isQualified ? (
                 <p className="text-[11px] text-emerald-700 mt-1 font-medium flex items-center gap-1">
@@ -192,7 +198,7 @@ const IndiaOfferCards = ({
             <button
               type="button"
               onClick={totalItems >= 3 && !hasScalp5 ? onAddScalp5 : (!hasScalp5 ? onAddScalp5 : onAddSerum)}
-              className="mt-3 w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-700 text-white text-[11px] font-bold uppercase tracking-wider hover:bg-emerald-800 transition-colors active:scale-[0.98]"
+              className="mt-3 w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-[#671F33] text-white text-[11px] font-bold uppercase tracking-wider hover:bg-[#501726] transition-colors active:scale-[0.98]"
             >
               <Plus className="w-3 h-3" /> {!hasScalp5 ? "Add Scalp-5 to Qualify" : "Add Another Serum"}
             </button>
@@ -200,8 +206,8 @@ const IndiaOfferCards = ({
         </div>
       </div>
 
-      <p className="text-[10px] text-muted-foreground/70 font-light text-center tracking-widest uppercase">
-        Offer cannot be combined with other promotions.
+      <p className="text-[10px] text-neutral-500 font-light text-center tracking-widest uppercase">
+        Festive offers managed & verified automatically via Shiprocket checkout.
       </p>
     </div>
   );
@@ -357,16 +363,21 @@ const AustraliaOfferCards = ({
 
   return (
     <div className="space-y-2.5">
-      <p className="text-[10px] font-bold tracking-[0.16em] uppercase text-muted-foreground">
-        Bundle Deals
-      </p>
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] font-bold tracking-[0.16em] uppercase text-neutral-900">
+          Black Friday Bundle Deals
+        </p>
+        <span className="text-[9px] font-mono tracking-wider font-semibold text-[#D8BB86] bg-[#151515] px-2 py-0.5 rounded-full uppercase border border-[#D8BB86]/30">
+          Black Friday Edit
+        </span>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         {/* BUY 2 */}
         <div
           className={`relative rounded-xl border-2 p-4 text-center transition-all ${
             hasBuy2
               ? "border-emerald-500 bg-gradient-to-br from-[#f0faf5] to-[#f6fcf8]"
-              : "border-[#c2d4e8] bg-white"
+              : "border-[#EADCC3] bg-[#FAF8F5]"
           }`}
         >
           {hasBuy2 && (
@@ -376,8 +387,8 @@ const AustraliaOfferCards = ({
               </span>
             </div>
           )}
-          <p className="text-[10px] font-bold tracking-[0.14em] uppercase text-[#2d6ea4] mb-1">BUY 2</p>
-          <p className="text-[26px] font-extrabold text-foreground leading-none tracking-tight">A$69</p>
+          <p className="text-[10px] font-bold tracking-[0.14em] uppercase text-[#151515] mb-1">BUY 2</p>
+          <p className="text-[26px] font-extrabold text-neutral-900 leading-none tracking-tight">A$69</p>
           <div className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200">
             <Truck className="w-3 h-3 text-emerald-600" />
             <span className="text-[10px] font-bold text-emerald-700">Free Delivery</span>
@@ -386,7 +397,7 @@ const AustraliaOfferCards = ({
             <button
               type="button"
               onClick={onAddOne}
-              className="mt-2.5 w-full flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#2d6ea4] text-white text-[10px] font-bold uppercase tracking-wider hover:bg-[#235480] transition-colors active:scale-[0.98]"
+              className="mt-2.5 w-full flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#151515] text-[#D8BB86] text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors active:scale-[0.98] border border-[#D8BB86]/30"
             >
               <Plus className="w-2.5 h-2.5" /> Add {needForBundle2} more
             </button>
@@ -398,7 +409,7 @@ const AustraliaOfferCards = ({
           className={`relative rounded-xl border-2 p-4 text-center transition-all ${
             hasBuy3
               ? "border-emerald-500 bg-gradient-to-br from-[#f0faf5] to-[#f6fcf8]"
-              : "border-[#2d6ea4] bg-gradient-to-br from-[#ebf3fb] to-[#f3f8fd]"
+              : "border-[#D8BB86] bg-gradient-to-br from-[#FAF8F5] to-[#F4EFE6]"
           }`}
         >
           {hasBuy3 ? (
@@ -409,13 +420,13 @@ const AustraliaOfferCards = ({
             </div>
           ) : (
             <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-              <span className="text-[9px] font-extrabold tracking-widest bg-[#2d6ea4] text-white px-2.5 py-0.5 rounded-full uppercase">
+              <span className="text-[9px] font-extrabold tracking-widest bg-[#151515] text-[#D8BB86] px-2.5 py-0.5 rounded-full uppercase border border-[#D8BB86]/40">
                 BEST VALUE
               </span>
             </div>
           )}
-          <p className="text-[10px] font-bold tracking-[0.14em] uppercase text-[#2d6ea4] mb-1">BUY 3</p>
-          <p className="text-[26px] font-extrabold text-foreground leading-none tracking-tight">A$100</p>
+          <p className="text-[10px] font-bold tracking-[0.14em] uppercase text-[#151515] mb-1">BUY 3</p>
+          <p className="text-[26px] font-extrabold text-neutral-900 leading-none tracking-tight">A$100</p>
           <div className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200">
             <Truck className="w-3 h-3 text-emerald-600" />
             <span className="text-[10px] font-bold text-emerald-700">Free Delivery</span>
@@ -424,19 +435,19 @@ const AustraliaOfferCards = ({
             <button
               type="button"
               onClick={onAddOne}
-              className="mt-2.5 w-full flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#2d6ea4] text-white text-[10px] font-bold uppercase tracking-wider hover:bg-[#235480] transition-colors active:scale-[0.98]"
+              className="mt-2.5 w-full flex items-center justify-center gap-1 py-1.5 rounded-lg bg-[#151515] text-[#D8BB86] text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors active:scale-[0.98] border border-[#D8BB86]/30"
             >
               <Plus className="w-2.5 h-2.5" /> Add {needForBundle3} more
             </button>
           )}
         </div>
       </div>
-      <p className="text-[10px] text-muted-foreground/70 font-light text-center tracking-widest uppercase">
+      <p className="text-[10px] text-neutral-500 font-light text-center tracking-widest uppercase">
         {hasBuy3
-          ? "✓ Bundle discount applied at checkout"
+          ? "✓ Flat A$100 Black Friday bundle applied + Free Delivery"
           : hasBuy2
-          ? "✓ Buy 2 deal active — add 1 more for Buy 3!"
-          : "Add 2+ serums to unlock bundle pricing & free delivery"}
+          ? "✓ Buy 2 deal active (A$69) — add 1 more for Buy 3 (A$100)!"
+          : "Single serum A$34.50 (regular A$40) · Add 2+ for bundle pricing & free delivery"}
       </p>
     </div>
   );
@@ -879,6 +890,8 @@ const Checkout = () => {
           postcode: form.postcode,
           coupon_code: appliedCoupon?.code || null,
           shipping_type: (shippingAmount === 0 || isCouponFreeShipping) ? "free_test" : "standard",
+          fbp: getMetaCookie("_fbp"),
+          fbc: getMetaCookie("_fbc"),
         },
       });
 
@@ -1372,7 +1385,12 @@ const Checkout = () => {
                 </div>
 
                 {/* India Offer cards */}
-                <IndiaOfferCards onAddSerum={handleAddAuSerum} onAddScalp5={handleAddScalp5} totalItems={totalItemCount} hasScalp5={hasScalp5Already} />
+                <IndiaOfferCards
+                  onAddSerum={handleAddAuSerum}
+                  onAddScalp5={handleAddScalp5}
+                  totalItems={totalItemCount}
+                  hasScalp5={hasScalp5Already}
+                />
 
                 {/* Trust indicators grid */}
                 <TrustIndicators isIndia={true} />
@@ -1827,7 +1845,11 @@ const Checkout = () => {
                         <div className="flex justify-between text-xs sm:text-sm text-emerald-600 font-medium">
                           <span className="flex items-center gap-1">
                             <Sparkles className="w-3.5 h-3.5" />
-                            Bundle Savings ({totalItemCount >= 3 ? "3 Serums for A$100" : "Bundle Deal"})
+                            {isIndia
+                              ? "Festive Deal (BUY 2 GET 1 FREE)"
+                              : totalItemCount >= 3
+                              ? "Black Friday (3 Serums for A$100)"
+                              : "Black Friday (2 Serums for A$69)"}
                           </span>
                           <span className="font-mono font-semibold">-{formatVal(bundleSavings)}</span>
                         </div>
@@ -1846,7 +1868,9 @@ const Checkout = () => {
 
                       {/* Row 4: Shipping */}
                       <div className="flex justify-between text-xs sm:text-sm">
-                        <span className="text-muted-foreground font-light">Shipping (Australia-Wide)</span>
+                        <span className="text-muted-foreground font-light">
+                          {isIndia ? "Shipping (India-Wide)" : "Shipping (Australia-Wide)"}
+                        </span>
                         <span className="font-mono">
                           {shippingAmount === 0 ? (
                             <span className="text-emerald-600 font-semibold">Free</span>

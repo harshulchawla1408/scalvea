@@ -22,6 +22,12 @@ const socialVideos: SocialVideo[] = [
     description: "A closer look at Scalvea hair care products in action.",
   },
   {
+    id: "reel-5",
+    src: `${SUPABASE_VIDEOS_BASE}/Reel5.mp4`,
+    title: "Hair Growth Journey",
+    description: "Real moments from a hair growth journey with Scalvea.",
+  },
+  {
     id: "reel-4",
     src: `${SUPABASE_VIDEOS_BASE}/Reel4.mp4`,
     title: "Scalp-5 Anti-Dandruff Serum",
@@ -38,12 +44,6 @@ const socialVideos: SocialVideo[] = [
     src: `${SUPABASE_VIDEOS_BASE}/Reel2.mp4`,
     title: "Follicle 8 Hair Growth Serum",
     description: "Exploring the texture and application of Follicle 8.",
-  },
-  {
-    id: "reel-5",
-    src: `${SUPABASE_VIDEOS_BASE}/Reel5.mp4`,
-    title: "Hair Growth Journey",
-    description: "Real moments from a hair growth journey with Scalvea.",
   },
   {
     id: "reel-6",

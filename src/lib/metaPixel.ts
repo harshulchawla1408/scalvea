@@ -71,6 +71,8 @@ export interface PixelOrder {
   order_number?: string;
   total_amount: number;
   currency: string;     // "INR" | "AUD"
+  coupon_code?: string | null;
+  meta_purchase_tracked_at?: string | null;
   order_items?: PixelOrderItem[];
 }
 
@@ -157,11 +159,15 @@ export function trackInitiateCheckout(
 /**
  * Fire ONLY after a real, confirmed, paid order is loaded from Supabase.
  *
- * DEDUPLICATION:
- *   sessionStorage key `px_purchase_${order.id}` prevents duplicate fires
- *   if the customer refreshes the /order-success page.
+ * DEDUPLICATION (Three-tier defense):
+ *   1. Deterministic eventID `purchase_${order.id}` matching server-side CAPI
+ *      allows Meta's deduplication engine to collapse browser and server events into exactly one.
+ *   2. Client-side storage guard (sessionStorage + localStorage) prevents re-firing
+ *      if customer refreshes or reopens the success link from an email receipt.
+ *   3. Database idempotency check (meta_purchase_tracked_at) prevents historical orders
+ *      from being re-tracked if revisited long after checkout.
  *
- * Returns true if the event was fired, false if skipped (already tracked).
+ * Returns true if the event was fired, false if skipped (already tracked or test order).
  */
 export function trackPurchase(order: PixelOrder): boolean {
   if (!order?.id) return false;
@@ -184,11 +190,28 @@ export function trackPurchase(order: PixelOrder): boolean {
 
   const dedupeKey = `px_purchase_${order.id}`;
 
-  // Skip if already tracked in this browser session (e.g. page refresh)
-  if (typeof window !== "undefined" && sessionStorage.getItem(dedupeKey)) {
-    return false;
+  // Check browser storage (sessionStorage + localStorage for cross-tab / revisit resilience)
+  if (typeof window !== "undefined") {
+    try {
+      if (sessionStorage.getItem(dedupeKey) || localStorage.getItem(dedupeKey)) {
+        console.log("[MetaPixel] Purchase already tracked in storage for order:", order.id);
+        return false;
+      }
+    } catch {
+      // Storage may be restricted in private browsing mode
+    }
   }
 
+  // Check if order was already confirmed and tracked historically in database
+  if (order.meta_purchase_tracked_at) {
+    const trackedTime = new Date(order.meta_purchase_tracked_at).getTime();
+    if (!isNaN(trackedTime) && Date.now() - trackedTime > 1000 * 60 * 10) {
+      console.log("[MetaPixel] Order was tracked previously in DB (>10m ago). Skipping revisit tracking:", order.id);
+      return false;
+    }
+  }
+
+  const eventId = `purchase_${order.id}`;
   const items: PixelOrderItem[] = order.order_items ?? [];
   const numItems = items.reduce((sum, i) => sum + (i.quantity ?? 1), 0);
 
@@ -206,15 +229,22 @@ export function trackPurchase(order: PixelOrder): boolean {
         quantity: i.quantity ?? 1,
         item_price: i.price ?? 0,
       })),
+    },
+    {
+      // Deterministic eventID matching server-side Meta CAPI event_id
+      eventID: eventId,
     }
   );
 
-  // Mark as tracked — prevents re-fire on page refresh
+  console.log(`[MetaPixel] ✅ Purchase event fired with eventID: ${eventId}`);
+
+  // Mark as tracked in both sessionStorage and localStorage
   if (typeof window !== "undefined") {
     try {
       sessionStorage.setItem(dedupeKey, "1");
+      localStorage.setItem(dedupeKey, "1");
     } catch {
-      // sessionStorage may be unavailable in certain browser privacy modes
+      // Storage access blocked in strict privacy mode
     }
   }
 

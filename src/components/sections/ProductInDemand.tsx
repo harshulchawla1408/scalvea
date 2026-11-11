@@ -14,6 +14,9 @@ import {
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useSeasonalCampaign } from "@/config/seasonalPromotions";
+import { SeasonalBannerPill } from "@/components/seasonal/SeasonalBannerPill";
+import { useCountry } from "@/contexts/CountryContext";
 
 const DEMANDED_VIDEO_URL = 
   "https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/Videos/demanded.mp4";
@@ -28,6 +31,9 @@ const ProductInDemand = () => {
   const [showPlayOverlay, setShowPlayOverlay] = useState(false);
   const [hasIntersected, setHasIntersected] = useState(false);
   const hasTriggeredLoad = useRef(false);
+  const { campaign, isLive } = useSeasonalCampaign();
+  const { selectedCountry } = useCountry();
+  const isIndia = selectedCountry === "india";
 
   // Check real reviews from Supabase for Follicle 8 (only after intersecting to avoid blocking initial load)
   const { data: reviews = [] } = useQuery({
@@ -274,6 +280,11 @@ const ProductInDemand = () => {
             <div className="space-y-6">
               {/* Feature Focus Headline & High-Visibility Luxury Card */}
               <div className="p-5 sm:p-6 rounded-2xl bg-[#F9F9F7] border border-neutral-200/80 shadow-[0_4px_16px_rgba(0,0,0,0.03)] space-y-3">
+                {isLive && (
+                  <div className="flex items-center gap-2 mb-1">
+                    <SeasonalBannerPill size="sm" />
+                  </div>
+                )}
                 <h3 className="text-2xl sm:text-3xl md:text-[32px] font-heading font-semibold text-black tracking-tight leading-[1.2]">
                   For Every Person Facing Hair Fall.
                 </h3>
@@ -375,14 +386,20 @@ const ProductInDemand = () => {
               {/* ----------------------------------------------------
                   CTA BUTTON
                  ---------------------------------------------------- */}
-              <div className="pt-2">
+              <div className="pt-2 flex flex-col sm:flex-row items-start sm:items-center gap-3">
                 <Link 
                   to="/product/follicle-8-hair-growth-serum"
-                  className="group bg-black text-white hover:bg-neutral-900 transition-all duration-300 px-8 py-3.5 text-xs md:text-sm tracking-[0.14em] uppercase font-semibold h-12 flex items-center justify-center gap-2.5 hover:-translate-y-0.5 shadow-sm rounded-none w-full sm:w-fit"
+                  className="group bg-black text-white hover:bg-neutral-900 transition-all duration-300 px-8 py-3.5 text-xs md:text-sm tracking-[0.14em] uppercase font-semibold h-12 flex items-center justify-center gap-2.5 hover:-translate-y-0.5 hover:shadow-md hover:scale-[1.01] active:scale-[0.99] rounded-none w-full sm:w-fit"
+                  style={isLive && campaign ? { border: `1px solid ${campaign.theme.accent}50` } : undefined}
                 >
                   <span>Explore Follicle 8</span>
                   <ArrowRight className="h-4 w-4 transform group-hover:translate-x-1 transition-transform duration-300" />
                 </Link>
+                {isLive && (
+                  <span className="text-[11px] font-mono font-medium text-neutral-600 tracking-wide">
+                    {campaign?.editLabel} · {isIndia ? "Festive Special: 20% OFF · Buy 2 Get 1 FREE" : "Black Friday: 2 for A$69 · 3 for A$100"}
+                  </span>
+                )}
               </div>
             </div>
           </div>

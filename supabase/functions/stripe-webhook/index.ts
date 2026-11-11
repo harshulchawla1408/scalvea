@@ -14,6 +14,7 @@
 import Stripe from "npm:stripe@^22";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendOrderEmails } from "../_shared/shiprocket-mapper.ts";
+import { sendMetaCapiEvent, isTestOrder } from "../_shared/meta-capi.ts";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!);
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
@@ -328,6 +329,64 @@ async function handlePaymentSuccess(event: Stripe.Event, supabase: any) {
     console.log("✅ Order emails sent.");
   } catch (emailErr: any) {
     console.error("Email sending failed (non-fatal):", emailErr.message);
+  }
+
+  // ── Meta Conversions API (CAPI): Purchase Event ───────────────────────────
+  const eventId = `purchase_${newOrder.id}`;
+  if (isTest || isTestOrder(newOrder)) {
+    console.log(`[Meta CAPI] Skipping Purchase event for test order: ${newOrder.order_number}`);
+  } else {
+    try {
+      const capiRes = await sendMetaCapiEvent({
+        eventName: "Purchase",
+        eventId: eventId,
+        eventSourceUrl: "https://scalvea.com/checkout",
+        userData: {
+          email: customerEmail,
+          phone: customerPhone,
+          firstName,
+          lastName,
+          city,
+          state,
+          postcode,
+          country: "AU",
+          fbp: meta.fbp || null,
+          fbc: meta.fbc || null,
+        },
+        customData: {
+          currency: "AUD",
+          value: Number(newOrder.total_amount),
+          order_id: newOrder.order_number,
+          content_type: "product",
+          content_ids: orderItemsToInsert.map((item: any) => item.product_id),
+          contents: orderItemsToInsert.map((item: any) => ({
+            id: item.product_id,
+            quantity: item.quantity,
+            item_price: item.price,
+          })),
+          num_items: orderItemsToInsert.reduce((sum: number, item: any) => sum + item.quantity, 0),
+        },
+      });
+
+      if (capiRes.success) {
+        console.log(`✅ Meta CAPI Purchase event dispatched for order: ${newOrder.order_number} (${eventId})`);
+      }
+    } catch (capiErr: any) {
+      console.error("Meta CAPI dispatch error (non-fatal):", capiErr.message);
+    }
+  }
+
+  // Update order record with idempotency tracking data
+  try {
+    await supabase
+      .from("orders")
+      .update({
+        meta_event_id: eventId,
+        meta_purchase_tracked_at: new Date().toISOString(),
+      })
+      .eq("id", newOrder.id);
+  } catch (updErr: any) {
+    console.error("Failed to record meta tracking timestamp:", updErr.message);
   }
 
 }

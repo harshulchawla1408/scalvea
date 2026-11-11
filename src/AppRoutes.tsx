@@ -7,7 +7,6 @@
  */
 import { Suspense, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { PageLoader } from "./components/ui/page-loader";
 import BottomNav from "./components/layout/BottomNav";
 
 import ProtectedRoute from "./components/auth/ProtectedRoute";
@@ -40,7 +39,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 
 const AppRoutes = () => (
   <>
-    <Suspense fallback={<PageLoader />}>
+    <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/shop" element={<Shop />} />

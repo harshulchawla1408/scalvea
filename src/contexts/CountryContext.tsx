@@ -77,7 +77,11 @@ function hasManualCountryPreference(): boolean {
 function detectCountryFromTimezone(): CountryType {
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz === "Asia/Kolkata" || tz === "Asia/Calcutta") {
+    if (
+      tz === "Asia/Kolkata" ||
+      tz === "Asia/Calcutta" ||
+      new Date().getTimezoneOffset() === -330
+    ) {
       return "india";
     }
   } catch {
@@ -207,7 +211,11 @@ function resolveInitialCountry(): CountryType {
   const envCountry = detectCountryFromEdgeEnvironment();
   if (envCountry) return envCountry;
 
-  // Default to Australia to match prerendered HTML exactly (zero hydration mismatch / zero hero image swap)
+  // Immediate synchronous timezone check for first-time visitors before edge call resolves
+  const tzCountry = detectCountryFromTimezone();
+  if (tzCountry === "india") return "india";
+
+  // Default to Australia for international visitors and SSR prerender
   return "australia";
 }
 

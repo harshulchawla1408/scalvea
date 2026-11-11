@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/products/ProductCard";
-import { useProduct, useProducts } from "@/hooks/useProducts";
+import { useProduct, useProducts, getCanonicalProductImages } from "@/hooks/useProducts";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/contexts/WishlistContext";
 import { useCountry } from "@/contexts/CountryContext";
@@ -18,7 +18,7 @@ import {
   Minus, Plus, Heart, Star, Share2, ShoppingBag, Check,
   ChevronDown, ChevronRight, Truck, Lock, FlaskConical, MessageCircle,
   Leaf, Award, Zap, Droplets, Sparkles, Shield, Clock, ChevronLeft,
-  Volume2, VolumeX, Play, ExternalLink,
+  ExternalLink,
 } from "lucide-react";
 import { useSEO } from "@/hooks/useSEO";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import IngredientShowcase from "@/components/products/IngredientShowcase";
 import amazonInLogo from "@/assets/Amazon.in-Logo.webp";
+import { SeasonalPdpOffer } from "@/components/seasonal/SeasonalPdpOffer";
 import { getOptimizedImageUrl, getOptimizedImageSrcSet, getFallbackProductImageUrl } from "@/utils/imageOptimizer";
 
 /* ─── Scroll-reveal hook ─── */
@@ -322,13 +323,8 @@ const ProductDetail = () => {
   const { addItem: addRecentlyViewed } = useRecentlyViewed();
   const { user } = useAuth();
 
-  const PRODUCT_GALLERY_VIDEO = "https://dtehgajreecaonqalxlf.supabase.co/storage/v1/object/public/Videos/Reel4.mp4";
-
   const [quantity, setQuantity] = useState(1);
   const [selectedMediaIndex, setSelectedMediaIndex] = useState(0);
-  const [userHasInteracted, setUserHasInteracted] = useState(false);
-  const [isVideoMuted, setIsVideoMuted] = useState(true);
-  const galleryVideoRef = useRef<HTMLVideoElement>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewName, setReviewName] = useState("");
@@ -337,46 +333,23 @@ const ProductDetail = () => {
   const [visibleReviewsCount, setVisibleReviewsCount] = useState(5);
 
   const mediaItems = useMemo(() => {
-    if (!product?.images || product.images.length === 0) return [];
-    const items: Array<{ type: "image" | "video"; url: string; alt?: string }> = [
-      {
-        type: "image",
-        url: product.images[0],
-        alt: product.slug && PRODUCT_SEO_CONFIG[product.slug] ? PRODUCT_SEO_CONFIG[product.slug].imageAlt : product.name,
-      },
-      {
-        type: "video",
-        url: PRODUCT_GALLERY_VIDEO,
-      },
-    ];
-    for (let i = 1; i < product.images.length; i++) {
-      items.push({
-        type: "image",
-        url: product.images[i],
-        alt: product.slug && PRODUCT_SEO_CONFIG[product.slug]
-          ? `${PRODUCT_SEO_CONFIG[product.slug].imageAlt} thumbnail ${i + 1}`
-          : `${product.name} thumbnail ${i + 1}`,
-      });
-    }
-    return items;
+    const rawImages = getCanonicalProductImages(product?.slug || product?.name, product?.images);
+    if (!rawImages || rawImages.length === 0) return [];
+    return rawImages.map((img, i) => ({
+      type: "image" as const,
+      url: img,
+      alt: i === 0
+        ? (product?.slug && PRODUCT_SEO_CONFIG[product.slug] ? PRODUCT_SEO_CONFIG[product.slug].imageAlt : product?.name || "Product")
+        : (product?.slug && PRODUCT_SEO_CONFIG[product.slug]
+            ? `${PRODUCT_SEO_CONFIG[product.slug].imageAlt} thumbnail ${i + 1}`
+            : `${product?.name || "Product"} thumbnail ${i + 1}`),
+    }));
   }, [product]);
 
   // Reset selected media index on product change
   useEffect(() => {
     setSelectedMediaIndex(0);
-    setUserHasInteracted(false);
   }, [product?.id]);
-
-  // Ensure video starts playing when selected
-  useEffect(() => {
-    if (mediaItems[selectedMediaIndex]?.type === "video" && galleryVideoRef.current) {
-      galleryVideoRef.current.play().catch(() => {});
-    }
-  }, [selectedMediaIndex, mediaItems]);
-
-  const handleVideoEnded = useCallback(() => {
-    // Keep user's chosen view stable; no automatic switching
-  }, []);
 
   const mainPurchaseRef = useRef<HTMLDivElement>(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
@@ -507,24 +480,6 @@ const ProductDetail = () => {
             { "@type": "ListItem", "position": 2, "name": "Shop", "item": "https://scalvea.com/shop" },
             { "@type": "ListItem", "position": 3, "name": product.name, "item": `https://scalvea.com/product/${product.slug}` },
           ],
-        },
-        {
-          "@type": "VideoObject",
-          "name": `${product.name} — Application & Results Demonstration`,
-          "description": `Watch application instructions and see the lightweight texture of ${product.name} by Scalvea.`,
-          "thumbnailUrl": product.images?.[0] || "https://scalvea.com/og-image.webp",
-          "uploadDate": "2026-09-01T08:00:00+00:00",
-          "duration": "PT45S",
-          "contentUrl": PRODUCT_GALLERY_VIDEO,
-          "embedUrl": `https://scalvea.com/product/${product.slug}`,
-          "publisher": {
-            "@type": "Organization",
-            "name": "Scalvea",
-            "logo": {
-              "@type": "ImageObject",
-              "url": "https://scalvea.com/logo.webp"
-            }
-          }
         },
       ],
     };
@@ -753,59 +708,29 @@ const ProductDetail = () => {
         <section className="px-6 lg:px-12 py-6 lg:py-10">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-start">
 
-            {/* Image & Video Gallery */}
+            {/* Image Gallery — User controlled, strictly manual selection */}
             <div className="space-y-3">
               <div className="relative aspect-square max-h-[560px] bg-[#f9f9f9] rounded-2xl overflow-hidden group">
-                {mediaItems[selectedMediaIndex]?.type === "video" ? (
-                  <div className="relative w-full h-full bg-black">
-                    <video
-                      ref={galleryVideoRef}
-                      src={mediaItems[selectedMediaIndex].url}
-                      autoPlay
-                      playsInline
-                      muted={isVideoMuted}
-                      onEnded={handleVideoEnded}
-                      className="w-full h-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsVideoMuted(!isVideoMuted);
-                      }}
-                      className="absolute bottom-4 right-4 z-10 w-9 h-9 flex items-center justify-center rounded-full bg-black/60 backdrop-blur-sm text-white hover:bg-black/80 transition-colors"
-                      aria-label={isVideoMuted ? "Unmute video" : "Mute video"}
-                    >
-                      {isVideoMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                    </button>
-                  </div>
-                ) : (
-                  <img
-                    src={getOptimizedImageUrl(mediaItems[selectedMediaIndex]?.url || product.images[0], 800)}
-                    srcSet={getOptimizedImageSrcSet(mediaItems[selectedMediaIndex]?.url || product.images[0], [480, 800, 1080]) || undefined}
-                    sizes="(max-width: 1024px) 100vw, 560px"
-                    alt={mediaItems[selectedMediaIndex]?.alt || product.name}
-                    width="800"
-                    height="1000"
-                    loading="eager"
-                    fetchpriority="high"
-                    decoding="sync"
-                    className="w-full h-full object-contain object-center transition-transform duration-500 group-hover:scale-[1.03]"
-                    onError={(e) => {
-                      const target = e.currentTarget;
-                      const fallback = getFallbackProductImageUrl(product.name);
-                      if (target.src !== fallback) {
-                        target.src = fallback;
-                        target.removeAttribute("srcset");
-                      }
-                    }}
-                  />
-                )}
-                {product.badge && (
-                  <div className="absolute top-4 left-4 z-10 bg-black text-white text-[9px] tracking-[0.15em] uppercase px-3 py-1.5 rounded-full pointer-events-none">
-                    {product.badge}
-                  </div>
-                )}
+                <img
+                  src={getOptimizedImageUrl(mediaItems[selectedMediaIndex]?.url || product.images[0], 800)}
+                  srcSet={getOptimizedImageSrcSet(mediaItems[selectedMediaIndex]?.url || product.images[0], [480, 800, 1080]) || undefined}
+                  sizes="(max-width: 1024px) 100vw, 560px"
+                  alt={mediaItems[selectedMediaIndex]?.alt || product.name}
+                  width="800"
+                  height="1000"
+                  loading="eager"
+                  fetchpriority="high"
+                  decoding="sync"
+                  className="w-full h-full object-contain object-center transition-transform duration-500 group-hover:scale-[1.03]"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    const fallback = getFallbackProductImageUrl(product.name);
+                    if (target.src !== fallback) {
+                      target.src = fallback;
+                      target.removeAttribute("srcset");
+                    }
+                  }}
+                />
               </div>
               {mediaItems.length > 1 && (
                 <div className="flex gap-2 overflow-x-auto scrollbar-none pt-1">
@@ -814,43 +739,31 @@ const ProductDetail = () => {
                       key={i}
                       type="button"
                       onClick={() => {
-                        setUserHasInteracted(true);
                         setSelectedMediaIndex(i);
                       }}
                       id={`product-media-thumb-${i}`}
-                      className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all duration-200 relative ${
-                        item.type === "video" ? "bg-black" : "bg-[#f9f9f9]"
-                      } ${
+                      className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all duration-200 relative bg-[#f9f9f9] ${
                         selectedMediaIndex === i ? "border-black" : "border-transparent opacity-60 hover:opacity-100"
                       }`}
-                      aria-label={item.type === "video" ? "Play product video" : `View image ${i + 1}`}
+                      aria-label={`View image ${i + 1}`}
                     >
-                      {item.type === "video" ? (
-                        <div className="relative w-full h-full flex items-center justify-center bg-neutral-900">
-                          <video src={item.url} className="w-full h-full object-cover opacity-60" muted playsInline />
-                          <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                            <Play className="w-5 h-5 text-white fill-white" />
-                          </div>
-                        </div>
-                      ) : (
-                        <img
-                          src={getOptimizedImageUrl(item.url, 160)}
-                          alt={item.alt || `${product.name} thumbnail ${i + 1}`}
-                          width="64"
-                          height="80"
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-contain p-1"
-                          onError={(e) => {
-                            const target = e.currentTarget;
-                            const fallback = getFallbackProductImageUrl(product.name);
-                            if (target.src !== fallback) {
-                              target.src = fallback;
-                              target.removeAttribute("srcset");
-                            }
-                          }}
-                        />
-                      )}
+                      <img
+                        src={getOptimizedImageUrl(item.url, 160)}
+                        alt={item.alt || `${product.name} thumbnail ${i + 1}`}
+                        width="64"
+                        height="80"
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-contain p-1"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          const fallback = getFallbackProductImageUrl(product.name);
+                          if (target.src !== fallback) {
+                            target.src = fallback;
+                            target.removeAttribute("srcset");
+                          }
+                        }}
+                      />
                     </button>
                   ))}
                 </div>
@@ -891,13 +804,16 @@ const ProductDetail = () => {
                           {formatPrice(product.mrp_aud || product.price_aud, product.mrp_inr || product.price_inr)}
                         </span>
                       )}
-                      <span className="text-2xl md:text-3xl font-semibold text-neutral-900">
+                      <span className="text-2xl md:text-3xl font-bold text-neutral-900 font-body tracking-tight">
                         {formatPrice(product.price_aud, product.price_inr)}
                       </span>
                     </div>
                   );
                 })()}
-                <p className="text-[10px] text-emerald-600 tracking-wide">Inclusive of all taxes</p>
+                <p className="text-[10.5px] text-emerald-700 font-medium tracking-wide">Inclusive of all taxes</p>
+                
+                {/* Seasonal Promotional Offer Box */}
+                <SeasonalPdpOffer />
               </div>
 
               {/* Size & Stock */}
@@ -942,7 +858,7 @@ const ProductDetail = () => {
                       id="product-add-to-cart"
                       onClick={handleAddToCart}
                       disabled={!inStock}
-                      className="flex-1 bg-black text-white hover:bg-black/90 text-sm font-semibold tracking-[0.08em] uppercase rounded-xl pd-ripple h-[52px]"
+                      className="flex-1 bg-black text-white hover:bg-neutral-900 transition-all duration-300 hover:shadow-md hover:scale-[1.01] active:scale-[0.99] text-sm font-semibold tracking-[0.08em] uppercase rounded-xl pd-ripple h-[52px]"
                     >
                       <ShoppingBag className="h-4 w-4 mr-2" />Add to Bag
                     </Button>
@@ -950,7 +866,7 @@ const ProductDetail = () => {
                       variant="outline"
                       onClick={() => toggleItem(product.id)}
                       id="product-wishlist"
-                      className="h-[52px] w-[52px] border-black rounded-xl p-0 hover:bg-neutral-50"
+                      className="h-[52px] w-[52px] border-black rounded-xl p-0 hover:bg-neutral-50 transition-all duration-300 active:scale-[0.98]"
                     >
                       <Heart className={`h-4 w-4 ${isInWishlist(product.id) ? "fill-black" : ""}`} />
                     </Button>
@@ -958,7 +874,7 @@ const ProductDetail = () => {
                       variant="outline"
                       onClick={handleShare}
                       id="product-share"
-                      className="h-[52px] w-[52px] border-black rounded-xl p-0 hover:bg-neutral-50"
+                      className="h-[52px] w-[52px] border-black rounded-xl p-0 hover:bg-neutral-50 transition-all duration-300 active:scale-[0.98]"
                     >
                       <Share2 className="h-4 w-4" />
                     </Button>
@@ -969,7 +885,7 @@ const ProductDetail = () => {
                     onClick={handleBuyNow}
                     disabled={!inStock}
                     variant="outline"
-                    className="w-full h-[52px] border-black text-sm font-semibold tracking-[0.08em] uppercase rounded-xl hover:bg-neutral-50"
+                    className="w-full h-[52px] border-black text-sm font-semibold tracking-[0.08em] uppercase rounded-xl hover:bg-neutral-50 transition-all duration-300 hover:shadow-sm hover:scale-[1.01] active:scale-[0.99]"
                   >
                     Buy Now
                   </Button>

@@ -11,6 +11,8 @@
  * Keeping the mapper here prevents the webhook and API payloads from diverging.
  */
 
+import { sendMetaCapiEvent, isTestOrder } from "./meta-capi.ts";
+
 // ─── TypeScript Interfaces ────────────────────────────────────────────────────
 
 export interface ShiprocketVariantPayload {
@@ -900,6 +902,50 @@ export async function syncOrderFromDetails(
     sendOrderEmails(supabase, savedOrder, itemsCreated).catch((err: any) =>
       console.error("syncOrderFromDetails: email error:", err.message)
     );
+
+    // Meta CAPI for verified paid Indian orders (deduplicated via purchase_<order_id>)
+    if (savedOrder.payment_status === "paid" && !isTestOrder(savedOrder) && !savedOrder.meta_purchase_tracked_at) {
+      const eventId = `purchase_${savedOrder.id}`;
+      sendMetaCapiEvent({
+        eventName: "Purchase",
+        eventId: eventId,
+        eventSourceUrl: "https://scalvea.com/checkout",
+        userData: {
+          email: savedOrder.customer_email,
+          phone: savedOrder.customer_phone,
+          firstName: savedOrder.customer_first_name,
+          lastName: savedOrder.customer_last_name,
+          city: savedOrder.shipping_city,
+          state: savedOrder.shipping_state,
+          postcode: savedOrder.shipping_postcode,
+          country: "IN",
+        },
+        customData: {
+          currency: "INR",
+          value: Number(savedOrder.total_amount),
+          order_id: savedOrder.order_number,
+          content_type: "product",
+          content_ids: itemsCreated.map((it: any) => it.product_id),
+          contents: itemsCreated.map((it: any) => ({
+            id: it.product_id,
+            quantity: it.quantity,
+            item_price: it.price,
+          })),
+          num_items: itemsCreated.reduce((sum: number, it: any) => sum + it.quantity, 0),
+        },
+      }).then(() => {
+        supabase
+          .from("orders")
+          .update({
+            meta_event_id: eventId,
+            meta_purchase_tracked_at: new Date().toISOString(),
+          })
+          .eq("id", savedOrder.id)
+          .catch((e: any) => console.warn("Failed to mark meta tracking on order:", e.message));
+      }).catch((capiErr: any) =>
+        console.error("syncOrderFromDetails: Meta CAPI error:", capiErr.message)
+      );
+    }
   }
 
   console.log(`syncOrderFromDetails COMPLETE — orderId=${orderId} created=${created} items=${itemsCreated.length}`);

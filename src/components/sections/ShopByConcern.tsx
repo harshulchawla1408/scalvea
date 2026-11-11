@@ -1,8 +1,12 @@
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { useProducts } from "@/hooks/useProducts";
 import { useCountry } from "@/contexts/CountryContext";
+import { useSeasonalCampaign } from "@/config/seasonalPromotions";
+import { SeasonalBannerPill } from "@/components/seasonal/SeasonalBannerPill";
 import { prod1Set, prod2Set, type ResponsiveImageSet } from "@/assets/generated";
+import follicle8Main from "@/assets/products/follicle8.webp";
+import scalp5Main from "@/assets/products/scalp5.webp";
 import { getOptimizedImageUrl, getOptimizedImageSrcSet, getFallbackProductImageUrl } from "@/utils/imageOptimizer";
 
 interface ProductShowcaseConfig {
@@ -47,6 +51,7 @@ const PRODUCTS: ProductShowcaseConfig[] = [
 export default function ShopByConcern() {
   const { products } = useProducts();
   const { formatPrice, selectedCountry } = useCountry();
+  const { campaign, isLive } = useSeasonalCampaign();
   const isIndia = selectedCountry === "india";
 
   return (
@@ -62,14 +67,19 @@ export default function ShopByConcern() {
             ================================================== */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 sm:mb-10 md:mb-12 gap-4 sm:gap-6">
           <div className="max-w-xl">
-            <span className="text-[10px] sm:text-[11px] tracking-[0.28em] uppercase text-neutral-500 font-mono font-medium block mb-2">
-              TARGETED SOLUTIONS
-            </span>
+            <div className="flex items-center gap-2.5 mb-2 flex-wrap">
+              <span className="text-[10px] sm:text-[11px] tracking-[0.28em] uppercase text-neutral-500 font-mono font-medium block">
+                TARGETED SOLUTIONS
+              </span>
+              <SeasonalBannerPill size="md" />
+            </div>
             <h2 className="text-2xl sm:text-3xl md:text-[38px] leading-[1.15] font-heading text-neutral-900 tracking-tight font-normal mb-2">
               Science-Backed Solutions
             </h2>
             <p className="text-xs sm:text-sm text-neutral-600 font-body font-light leading-relaxed">
-              Targeted hair care formulated with clinically researched actives. Select your targeted treatment.
+              {isLive && campaign
+                ? campaign.supportingCopy
+                : "Targeted hair care formulated with clinically researched actives. Select your targeted treatment."}
             </p>
           </div>
           
@@ -94,13 +104,11 @@ export default function ShopByConcern() {
                 p.name.toLowerCase().includes(item.id === "follicle-8" ? "follicle" : "scalp")
             );
 
-            const defaultSet = item.defaultSet;
-            const supaImg = liveProduct?.images?.[0];
-            const isOriginal = !supaImg || supaImg.includes('1786916700729') || supaImg.includes('1786916747760');
-
-            const imageSrc = isOriginal ? defaultSet.src : getOptimizedImageUrl(supaImg, 480);
-            const imageSrcSet = isOriginal ? defaultSet.srcSet : (getOptimizedImageSrcSet(supaImg, [320, 480, 640]) || undefined);
-            const imageSizes = isOriginal ? defaultSet.sizes : "(max-width: 640px) 280px, (max-width: 1024px) 380px, 480px";
+            const fallbackImg = item.id === "follicle-8" ? follicle8Main : scalp5Main;
+            const supaImg = liveProduct?.images?.[0] || fallbackImg;
+            const imageSrc = getOptimizedImageUrl(supaImg, 480) || fallbackImg;
+            const imageSrcSet = getOptimizedImageSrcSet(supaImg, [320, 480, 640]) || undefined;
+            const imageSizes = "(max-width: 640px) 280px, (max-width: 1024px) 380px, 480px";
 
             const priceAud = liveProduct?.price_aud ?? 34.5;
             const priceInr = liveProduct?.price_inr ?? (item.id === "follicle-8" ? 999 : 899);
@@ -121,11 +129,13 @@ export default function ShopByConcern() {
                   <div className="relative bg-[#FAF9F7] rounded-t-2xl md:rounded-t-[22px] p-4 sm:p-5 pb-2 sm:pb-3 border-b border-neutral-100/70 overflow-visible">
                     
                     {/* 1. BADGE & ORIGIN STRIP */}
-                    <div className="flex items-center justify-between mb-2 z-20 relative">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-mono tracking-[0.18em] uppercase font-medium bg-neutral-900 text-white shadow-2xs">
-                        <span className="w-1 h-1 rounded-full bg-emerald-400" />
-                        {item.badge}
-                      </span>
+                    <div className="flex items-center justify-between mb-2 z-20 relative flex-wrap gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-mono tracking-[0.18em] uppercase font-medium bg-neutral-900 text-white shadow-2xs">
+                          <span className="w-1 h-1 rounded-full bg-emerald-400" />
+                          {item.badge}
+                        </span>
+                      </div>
                       {item.originLabel && (
                         <span className="text-[9px] font-mono tracking-[0.2em] uppercase text-neutral-400 font-medium">
                           {item.originLabel}
@@ -178,7 +188,7 @@ export default function ShopByConcern() {
 
                     {/* Price + 6. CTA Button */}
                     <div className="pt-5 mt-auto">
-                      <div className="flex items-baseline gap-2 pb-3">
+                      <div className="flex items-baseline gap-2 pb-1.5">
                         {hasDiscount && (
                           <span className="text-xs text-neutral-400 line-through font-body">
                             {formatPrice(mrpAud, mrpInr)}
@@ -189,8 +199,18 @@ export default function ShopByConcern() {
                         </span>
                       </div>
 
+                      {isLive && (
+                        <p className="text-[10.5px] sm:text-[11px] font-mono font-medium tracking-tight text-neutral-700 pb-2.5 flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0 inline-block" />
+                          <span>
+                            {isIndia ? "Festive Special: 20% OFF · Buy 2 Get 1 FREE" : "Black Friday: 2 for A$69 · 3 for A$100"}
+                          </span>
+                        </p>
+                      )}
+
                       <span
-                        className="w-full bg-neutral-900 group-hover:bg-black text-white h-11 rounded-xl flex items-center justify-center gap-2 text-[11px] sm:text-xs tracking-[0.14em] uppercase font-medium transition-all duration-200 shadow-2xs group-hover:shadow-md"
+                        className="w-full bg-neutral-900 group-hover:bg-black text-white h-11 rounded-xl flex items-center justify-center gap-2 text-[11px] sm:text-xs tracking-[0.14em] uppercase font-medium transition-all duration-300 shadow-2xs group-hover:shadow-md group-hover:scale-[1.01] active:scale-[0.99]"
+                        style={isLive && campaign ? { borderColor: `${campaign.theme.accent}40` } : undefined}
                       >
                         <span>{item.ctaLabel}</span>
                         <ArrowRight className="h-3.5 w-3.5 transform group-hover:translate-x-1 transition-transform duration-200" />

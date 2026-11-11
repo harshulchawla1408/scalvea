@@ -6,6 +6,8 @@ import Footer from "@/components/layout/Footer";
 import ProductCard from "@/components/products/ProductCard";
 import { useProducts } from "@/hooks/useProducts";
 import { useCountry } from "@/contexts/CountryContext";
+import { useSeasonalCampaign } from "@/config/seasonalPromotions";
+import { SeasonalBannerPill } from "@/components/seasonal/SeasonalBannerPill";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSEO } from "@/hooks/useSEO";
 import { trackGtmViewItemList } from "@/lib/gtm";
@@ -24,6 +26,7 @@ const Shop = () => {
   const [sortBy, setSortBy] = useState("default");
   const { products, loading } = useProducts();
   const { getPrice, selectedCountry } = useCountry();
+  const { campaign, isLive } = useSeasonalCampaign();
 
   const categories = useMemo(() => {
     const cats = [...new Set(products.map((p) => p.category))];
@@ -81,11 +84,16 @@ const Shop = () => {
 
         {/* Page Title & Count */}
         <div className="mb-4 sm:mb-6">
-          <h1 className="text-2xl sm:text-3xl md:text-[34px] font-normal font-heading tracking-tight text-neutral-900 leading-[1.2] mb-1">
-            {searchQuery ? `Results for "${searchQuery}"` : "Hair Growth Serums & Scalp Care Products"}
-          </h1>
+          <div className="flex items-center gap-3 mb-1.5 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl md:text-[34px] font-normal font-heading tracking-tight text-neutral-900 leading-[1.2]">
+              {searchQuery ? `Results for "${searchQuery}"` : "Hair Growth Serums & Scalp Care Products"}
+            </h1>
+            <SeasonalBannerPill size="md" />
+          </div>
           <p className="text-xs sm:text-sm text-neutral-600 font-body font-light">
-            {filtered.length} {filtered.length === 1 ? "product" : "products"}
+            {isLive && campaign
+              ? campaign.supportingCopy
+              : `${filtered.length} ${filtered.length === 1 ? "product" : "products"}`}
           </p>
         </div>
 

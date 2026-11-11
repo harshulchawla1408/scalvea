@@ -418,6 +418,8 @@ export type Database = {
           // Misc
           gateway_response: Json | null
           total_amount_payable: number | null
+          meta_event_id: string | null
+          meta_purchase_tracked_at: string | null
         }
         Insert: {
           id?: string
@@ -496,6 +498,8 @@ export type Database = {
           tax_invoice?: boolean | null
           gateway_response?: Json | null
           total_amount_payable?: number | null
+          meta_event_id?: string | null
+          meta_purchase_tracked_at?: string | null
         }
         Update: {
           id?: string
@@ -574,6 +578,8 @@ export type Database = {
           tax_invoice?: boolean | null
           gateway_response?: Json | null
           total_amount_payable?: number | null
+          meta_event_id?: string | null
+          meta_purchase_tracked_at?: string | null
         }
         Relationships: []
       }

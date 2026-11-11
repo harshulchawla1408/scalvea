@@ -16,6 +16,8 @@ import {
   scalp4Set,
   type ResponsiveImageSet,
 } from "@/assets/generated";
+import follicle8Main from "@/assets/products/follicle8.webp";
+import scalp5Main from "@/assets/products/scalp5.webp";
 
 interface ImageMapping {
   identifiers: string[];
@@ -154,7 +156,7 @@ export function getOptimizedImageSrcSet(
  */
 export function getFallbackProductImageUrl(productSlugOrName?: string): string {
   if (productSlugOrName && productSlugOrName.toLowerCase().includes("scalp")) {
-    return prod2Set.src;
+    return scalp5Main;
   }
-  return prod1Set.src;
+  return follicle8Main;
 }

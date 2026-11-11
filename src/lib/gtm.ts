@@ -298,14 +298,14 @@ export function trackGtmPurchase(order: GtmOrderInput): boolean {
 
   const dedupeKey = `gtm_purchase_${order.id}`;
 
-  // Skip if already tracked in this browser session
+  // Skip if already tracked in browser storage
   if (typeof window !== "undefined") {
     try {
-      if (sessionStorage.getItem(dedupeKey)) {
+      if (sessionStorage.getItem(dedupeKey) || localStorage.getItem(dedupeKey)) {
         return false;
       }
     } catch {
-      // sessionStorage unavailable (private browsing) - proceed safely
+      // storage unavailable (private browsing) - proceed safely
     }
   }
 
@@ -334,10 +334,11 @@ export function trackGtmPurchase(order: GtmOrderInput): boolean {
     items: gtmItems,
   });
 
-  // Mark as tracked in sessionStorage
+  // Mark as tracked in storage
   if (typeof window !== "undefined") {
     try {
       sessionStorage.setItem(dedupeKey, "1");
+      localStorage.setItem(dedupeKey, "1");
     } catch {
       // ignore storage errors
     }

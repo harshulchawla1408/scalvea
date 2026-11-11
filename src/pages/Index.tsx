@@ -17,9 +17,11 @@ import {
   indmobSet,
   lap1Set,
   lap2Set,
+  lap3Set,
   lap4Set,
   mob1Set,
   mob2Set,
+  mob3Set,
   mob4Set,
   hero2Set,
   hero3Set,
@@ -61,11 +63,26 @@ const CountUp = ({ value, duration = 1.8 }: { value: number; duration?: number }
   return <>{count}</>;
 };
 
-const BASE_SLIDES = [
+const COMMON_HERO_SLIDES = [
   { lapSet: lap4Set, mobSet: mob4Set, alt: "Scalvea Scientific Haircare Banner 1", link: "/shop" },
   { lapSet: lap1Set, mobSet: mob1Set, alt: "Scalvea Scientific Haircare Banner 2", link: "/shop" },
   { lapSet: lap2Set, mobSet: mob2Set, alt: "Scalvea Scientific Haircare Banner 3", link: "/shop" },
+  { lapSet: lap3Set, mobSet: mob3Set, alt: "Scalvea Scientific Haircare Banner 4", link: "/shop" },
 ];
+
+const AUS_HERO_SLIDE = {
+  lapSet: auslapSet,
+  mobSet: ausmobSet,
+  alt: "Scalvea Scientific Haircare Routine & Bundles",
+  link: "/shop",
+};
+
+const IND_HERO_SLIDE = {
+  lapSet: indlapSet,
+  mobSet: indmobSet,
+  alt: "Scalvea India Routine & Bundles",
+  link: "/shop",
+};
 
 const TRUST_ITEMS = [
   "CLINICALLY INSPIRED INGREDIENTS",
@@ -129,14 +146,19 @@ const Index = () => {
 
   const { selectedCountry } = useCountry();
   const [email, setEmail] = useState("");
+  const isIndia = selectedCountry === "india";
   
   const slides = useMemo(() => [
-    { lapSet: auslapSet, mobSet: ausmobSet, alt: "Scalvea Scientific Haircare Routine & Bundles", link: "/shop" },
-    { lapSet: indlapSet, mobSet: indmobSet, alt: "Scalvea India Routine & Bundles", link: "/shop" },
-    ...BASE_SLIDES,
-  ], []);
+    isIndia ? IND_HERO_SLIDE : AUS_HERO_SLIDE,
+    ...COMMON_HERO_SLIDES,
+  ], [isIndia]);
 
   const [currentSlide, setCurrentSlide] = useState(0);
+
+  // When country/region changes, immediately reset carousel to slide 1 (index 0) of the new market
+  useEffect(() => {
+    setCurrentSlide(0);
+  }, [selectedCountry]);
   const [loadedCount, setLoadedCount] = useState(1);
   const [isHovered, setIsHovered] = useState(false);
   const touchStartX = useRef<number | null>(null);
@@ -259,7 +281,7 @@ const Index = () => {
 
         {/* 1. HERO SLIDER SECTION */}
         <section 
-          className="relative w-full overflow-hidden bg-white select-none group max-h-[calc(100vh-116px)] md:max-h-[calc(100vh-128px)] lg:max-h-[calc(100vh-74px)] cursor-grab active:cursor-grabbing"
+          className="relative w-full overflow-hidden bg-white select-none group max-h-[calc(100vh-62px)] md:max-h-[calc(100vh-74px)] lg:max-h-[calc(100vh-74px)] cursor-grab active:cursor-grabbing"
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => {
             setIsHovered(false);
@@ -270,7 +292,7 @@ const Index = () => {
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
         >
-          <div className="w-full relative overflow-hidden max-h-[calc(100vh-116px)] md:max-h-[calc(100vh-128px)] lg:max-h-[calc(100vh-74px)] aspect-[1080/1350] md:aspect-[1440/628]">
+          <div className="w-full relative overflow-hidden max-h-[calc(100vh-62px)] md:max-h-[calc(100vh-74px)] lg:max-h-[calc(100vh-74px)] aspect-[1080/1350] md:aspect-[1440/628]">
             {slides.map((slide, idx) => {
               const isFirst = idx === 0;
               const isMounted = idx < loadedCount;
@@ -287,7 +309,7 @@ const Index = () => {
                   style={isFirst ? undefined : { transitionDuration: "800ms" }}
                 >
                   {isMounted ? (
-                    <picture className="block lg:pt-5 w-full h-full">
+                    <picture className="block w-full h-full" suppressHydrationWarning>
                       <source
                         media="(max-width: 768px)"
                         srcSet={slide.mobSet.srcSet}
@@ -305,7 +327,8 @@ const Index = () => {
                         loading={isFirst ? "eager" : "lazy"}
                         fetchpriority={isFirst ? "high" : "low"}
                         decoding={isFirst ? "sync" : "async"}
-                        className="w-full h-full object-cover object-center block max-h-[calc(100vh-116px)] md:max-h-[calc(100vh-128px)] lg:max-h-[calc(100vh-74px)] pointer-events-none"
+                        className="w-full h-full object-cover object-center block max-h-[calc(100vh-96px)] md:max-h-[calc(100vh-102px)] lg:max-h-[calc(100vh-102px)] pointer-events-none"
+                        suppressHydrationWarning
                       />
                     </picture>
                   ) : (
