@@ -267,7 +267,7 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background overflow-hidden relative flex flex-col">
+    <div className="min-h-screen bg-background overflow-x-clip relative flex flex-col">
       <Header />
 
       <main id="main-content" className="flex-1">

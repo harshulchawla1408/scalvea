@@ -1,10 +1,15 @@
 import { useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Package, ShoppingCart, DollarSign, AlertTriangle, TrendingUp, Search, MapPin, Building2, Calendar, RefreshCw, ChevronDown, Filter } from "lucide-react";
+import { Package, ShoppingCart, DollarSign, AlertTriangle, TrendingUp, Search, MapPin, Building2, Calendar, RefreshCw, ChevronDown, Filter, Copy } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, AreaChart, Area } from "recharts";
 import { formatAusDateTime, getAusDateKey, AUS_TIMEZONE } from "@/lib/timezone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  copyPlainText,
+  extractOrderContactAndAddress,
+  handlePlainTextCopy,
+} from "@/lib/adminOrderFormatting";
 
 const COLORS = ["#000000", "#555555", "#898989", "#c5c5c5"];
 
@@ -794,7 +799,14 @@ const AdminDashboard = () => {
           <div className="border border-border rounded-xl overflow-hidden bg-card shadow-2xs divide-y divide-border">
             {filteredDashboardOrders.slice(0, 15).map((order) => {
               const isIndia = order.country?.toLowerCase() === "india";
-              const { city, state } = getOrderAddress(order);
+              const contact = extractOrderContactAndAddress(order);
+              const {
+                fullName,
+                email,
+                phone,
+                formattedAddress,
+                formattedSummary,
+              } = contact;
               const items = order.order_items || [];
               const productTitle =
                 items.length > 0
@@ -803,9 +815,9 @@ const AdminDashboard = () => {
 
               return (
                 <div key={order.id} className="p-3.5 sm:p-4 hover:bg-muted/15 transition-colors">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    {/* Left: Order #, Customer, Date */}
-                    <div className="space-y-1 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                    {/* Left: Order #, Customer, Email, Phone, Full Address, Date */}
+                    <div onCopy={handlePlainTextCopy} className="space-y-1.5 min-w-0 font-sans select-text">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono font-bold text-sm text-foreground">
                           {order.order_number}
@@ -824,32 +836,87 @@ const AdminDashboard = () => {
                         >
                           {order.order_status}
                         </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-                        <span className="font-semibold text-foreground">
-                          {order.customer_name || "Guest"}
-                        </span>
-                        {(city || state) && (
-                          <>
-                            <span>·</span>
-                            <span className="flex items-center gap-1 text-[11px] text-foreground">
-                              <MapPin className="w-3 h-3 text-muted-foreground" />
-                              {[city, state].filter(Boolean).join(", ")}
-                            </span>
-                          </>
-                        )}
-                        <span>·</span>
-                        <span className="text-[11px]">
+                        <span className="text-[11px] text-muted-foreground">
                           {formatAusDateTime(order.created_at)}
                         </span>
                       </div>
 
-                      {/* Product Preview */}
-                      <p className="text-xs text-muted-foreground line-clamp-1 font-light">
-                        <Package className="w-3 h-3 inline mr-1 text-muted-foreground" />
-                        {productTitle}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground font-sans">
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          {fullName}
+                          {fullName && fullName !== "—" && (
+                            <button
+                              type="button"
+                              onClick={() => copyPlainText(fullName, "name")}
+                              className="opacity-60 hover:opacity-100 text-muted-foreground hover:text-foreground select-none"
+                              aria-label="Copy name"
+                              title="Copy name"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                          )}
+                        </span>
+                        {email && (
+                          <span className="inline-flex items-center gap-1 text-muted-foreground">
+                            {email}
+                            <button
+                              type="button"
+                              onClick={() => copyPlainText(email, "email")}
+                              className="opacity-60 hover:opacity-100 hover:text-foreground select-none"
+                              aria-label="Copy email"
+                              title="Copy email"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                          </span>
+                        )}
+                        {phone && (
+                          <span className="inline-flex items-center gap-1 text-muted-foreground">
+                            {phone}
+                            <button
+                              type="button"
+                              onClick={() => copyPlainText(phone, "phone")}
+                              className="opacity-60 hover:opacity-100 hover:text-foreground select-none"
+                              aria-label="Copy phone"
+                              title="Copy phone"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                          </span>
+                        )}
+                      </div>
+
+                      {formattedAddress && (
+                        <div className="flex items-start gap-1.5 text-xs text-foreground font-sans">
+                          <MapPin className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5 select-none" />
+                          <span className="break-words">{formattedAddress}</span>
+                          <button
+                            type="button"
+                            onClick={() => copyPlainText(formattedAddress, "address")}
+                            className="opacity-60 hover:opacity-100 text-muted-foreground hover:text-foreground shrink-0 mt-0.5 select-none"
+                            aria-label="Copy address"
+                            title="Copy address"
+                          >
+                            <Copy className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Product Preview + Copy All */}
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <p className="text-xs text-muted-foreground line-clamp-1 font-light">
+                          <Package className="w-3 h-3 inline mr-1 text-muted-foreground" />
+                          {productTitle}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => copyPlainText(formattedSummary, "customer details")}
+                          className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-semibold text-muted-foreground hover:text-foreground select-none"
+                          title="Copy name, email, phone & address"
+                        >
+                          <Copy className="w-3 h-3" /> Copy All
+                        </button>
+                      </div>
                     </div>
 
                     {/* Right: Total amount */}

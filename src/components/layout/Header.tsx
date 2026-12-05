@@ -5,10 +5,10 @@ import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/contexts/WishlistContext";
 import { useCountry } from "@/contexts/CountryContext";
 import { logo1Set } from "@/assets/generated";
+import ShippingAnnouncementBar from "@/components/layout/ShippingAnnouncementBar";
 
 const CartDrawer = lazy(() => import("@/components/cart/CartDrawer"));
 const MobileMenuSheet = lazy(() => import("@/components/layout/MobileMenuSheet"));
-const ShippingAnnouncementBar = lazy(() => import("@/components/layout/ShippingAnnouncementBar"));
 
 const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -24,7 +24,6 @@ const Header = () => {
   const location = useLocation();
 
   const [isScrolled, setIsScrolled] = useState(false);
-  const isHome = location.pathname === "/";
 
   useEffect(() => {
     let ticking = false;
@@ -213,12 +212,8 @@ const Header = () => {
           </div>
         </nav>
 
-        {/* HIGHLIGHTED SHIPPING BANNER (Hidden on homepage for both Australia & India) */}
-        {!isHome && (
-          <Suspense fallback={null}>
-            <ShippingAnnouncementBar />
-          </Suspense>
-        )}
+        {/* HIGHLIGHTED SHIPPING / OFFER BAR (Sticky inside <header> across Home and all pages) */}
+        <ShippingAnnouncementBar />
 
         {/* Search bar drawer */}
         {isSearchOpen && (

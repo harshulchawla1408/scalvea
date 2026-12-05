@@ -18,7 +18,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Tag,
-  ShieldCheck
+  ShieldCheck,
+  Copy
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,11 @@ import AdminManualOrder from "./AdminManualOrder";
 import { formatAusDateTime } from "@/lib/timezone";
 import { exportOrdersComprehensiveCSV, exportMetaCustomAudienceCSV } from "@/utils/orderExports";
 import { NormalizedOrder, OrderSortField, SortDirection } from "@/types/ordersReporting";
+import {
+  copyPlainText,
+  extractOrderContactAndAddress,
+  handlePlainTextCopy,
+} from "@/lib/adminOrderFormatting";
 
 /* ─── Types ─── */
 type OrderSource = "All" | "Online" | "Manual";
@@ -881,13 +887,21 @@ const AdminOrders = () => {
                 ? (adminNames[order.created_by_admin] || adminNameCache.current[order.created_by_admin] || order.created_by_admin.slice(0, 8) + "…")
                 : null;
 
-              // Normalized address fields with fallback to JSON
-              const shipLine1 = order.shipping_address_line1 || addr.address_line1 || addr.address || addr.line1 || "";
-              const shipLine2 = order.shipping_address_line2 || addr.address_line2 || addr.line2 || "";
-              const shipCity  = order.shipping_city || addr.city || "";
-              const shipState = order.shipping_state || addr.state || "";
-              const shipPostcode = order.shipping_postcode || addr.postcode || addr.pincode || "";
-              const shipCountry = order.shipping_country || addr.country || (isIndia ? "India" : "Australia");
+              // Normalized customer & address fields with fallback to JSON
+              const contact = extractOrderContactAndAddress(order);
+              const {
+                fullName: customerFullName,
+                email: customerEmail,
+                phone: customerPhone,
+                line1: shipLine1,
+                line2: shipLine2,
+                city: shipCity,
+                state: shipState,
+                postcode: shipPostcode,
+                country: shipCountry,
+                formattedAddress,
+                formattedSummary,
+              } = contact;
 
               const billLine1 = order.billing_address_line1 || billing.address_line1 || billing.address || "";
               const billCity  = order.billing_city || billing.city || "";
@@ -956,40 +970,106 @@ const AdminOrders = () => {
                     </div>
                   </div>
 
-                  {/* ── Normalized Customer & Address Details ── */}
-                  <div className={`grid grid-cols-1 ${hasDistinctBilling ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-4 text-xs text-black py-1`}>
+                  {/* ── Normalized Customer & Address Details (plain-text copy safe) ── */}
+                  <div
+                    onCopy={handlePlainTextCopy}
+                    className={`grid grid-cols-1 ${hasDistinctBilling ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-4 text-xs text-black py-1 font-sans select-text`}
+                  >
                     {/* Customer Info */}
                     <div className="space-y-1">
-                      <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Customer</p>
-                      <p className="font-semibold text-sm">
-                        {order.customer_first_name || order.customer_last_name
-                          ? `${order.customer_first_name || ""} ${order.customer_last_name || ""}`.trim()
-                          : order.customer_name || "—"}
-                      </p>
-                      <p className="text-neutral-700 font-mono text-[11px]">{order.customer_email || "No email"}</p>
-                      <p className="text-neutral-700 font-mono text-[11px]">{order.customer_phone || "No phone"}</p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground select-none">Customer</p>
+                        <button
+                          type="button"
+                          onClick={() => copyPlainText(formattedSummary, "customer details")}
+                          className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-semibold text-neutral-500 hover:text-black transition-colors select-none"
+                          title="Copy name, email, phone & address as plain text"
+                        >
+                          <Copy className="h-3 w-3" /> Copy All
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1.5 group">
+                        <p className="font-semibold text-sm text-black font-sans">
+                          {customerFullName}
+                        </p>
+                        {customerFullName && customerFullName !== "—" && (
+                          <button
+                            type="button"
+                            onClick={() => copyPlainText(customerFullName, "name")}
+                            className="opacity-60 hover:opacity-100 text-neutral-500 hover:text-black p-0.5 select-none"
+                            aria-label="Copy customer name"
+                            title="Copy name"
+                          >
+                            <Copy className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-neutral-800 font-sans text-xs font-medium">
+                          {customerEmail || "No email"}
+                        </p>
+                        {customerEmail && (
+                          <button
+                            type="button"
+                            onClick={() => copyPlainText(customerEmail, "email")}
+                            className="opacity-60 hover:opacity-100 text-neutral-500 hover:text-black p-0.5 select-none"
+                            aria-label="Copy customer email"
+                            title="Copy email"
+                          >
+                            <Copy className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-neutral-800 font-sans text-xs font-medium">
+                          {customerPhone || "No phone"}
+                        </p>
+                        {customerPhone && (
+                          <button
+                            type="button"
+                            onClick={() => copyPlainText(customerPhone, "phone")}
+                            className="opacity-60 hover:opacity-100 text-neutral-500 hover:text-black p-0.5 select-none"
+                            aria-label="Copy customer phone"
+                            title="Copy phone"
+                          >
+                            <Copy className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Shipping Address */}
                     <div className="space-y-1">
-                      <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Ship To</p>
-                      <p className="font-medium text-black">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground select-none">Ship To</p>
+                        {formattedAddress && (
+                          <button
+                            type="button"
+                            onClick={() => copyPlainText(formattedAddress, "shipping address")}
+                            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-semibold text-neutral-500 hover:text-black transition-colors select-none"
+                            title="Copy shipping address as plain text"
+                          >
+                            <Copy className="h-3 w-3" /> Copy Address
+                          </button>
+                        )}
+                      </div>
+                      <p className="font-medium text-black font-sans text-xs leading-relaxed">
                         {shipLine1 || <span className="text-amber-700 font-semibold italic">Missing Street Address</span>}
                         {shipLine2 ? `, ${shipLine2}` : ""}
                       </p>
-                      <p className="font-medium text-black">
+                      <p className="font-medium text-black font-sans text-xs leading-relaxed">
                         {[shipCity, shipState].filter(Boolean).join(", ")}
                         {shipPostcode ? ` ${shipPostcode}` : <span className="text-amber-700 font-semibold italic"> (No Postcode)</span>}
                       </p>
-                      <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">{shipCountry}</p>
+                      <p className="text-[11px] text-neutral-700 uppercase tracking-wider font-semibold font-sans">{shipCountry}</p>
                     </div>
 
                     {/* Billing Address (only shown when distinctly different from shipping) */}
                     {hasDistinctBilling && (
                       <div className="space-y-1">
-                        <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Bill To</p>
-                        <p className="font-medium text-black">{billLine1}</p>
-                        <p className="font-medium text-black">{[billCity, order.billing_state || billing.state, order.billing_postcode || billing.postcode].filter(Boolean).join(", ")}</p>
+                        <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground select-none">Bill To</p>
+                        <p className="font-medium text-black font-sans text-xs leading-relaxed">{billLine1}</p>
+                        <p className="font-medium text-black font-sans text-xs leading-relaxed">{[billCity, order.billing_state || billing.state, order.billing_postcode || billing.postcode].filter(Boolean).join(", ")}</p>
                       </div>
                     )}
                   </div>

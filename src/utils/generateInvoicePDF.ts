@@ -127,25 +127,34 @@ const loadImage = (url: string): Promise<HTMLImageElement> =>
   });
 
 /**
- * Pre-processes the logo onto an offscreen canvas with a pure white background.
- * Converts to PNG data URL so PDF viewers never render transparency as black.
+ * Pre-processes the logo onto an offscreen canvas with a pure white background,
+ * downscaling to crisp print resolution (~300 DPI at 44mm width = 520px) and
+ * encoding as high-quality JPEG so jsPDF embeds a ~15 KB DCT stream instead of
+ * an ~8 MB uncompressed PNG pixel array.
  */
 async function loadFlattenedLogo(url: string): Promise<{ dataUrl: string; width: number; height: number } | null> {
   try {
     if (typeof window === "undefined" || !window.document) return null;
     const img = await loadImage(url);
+    const naturalWidth = img.naturalWidth || img.width || 600;
+    const naturalHeight = img.naturalHeight || img.height || 200;
+    const maxWidth = 520;
+    const scale = naturalWidth > maxWidth ? maxWidth / naturalWidth : 1;
+    const width = Math.max(1, Math.round(naturalWidth * scale));
+    const height = Math.max(1, Math.round(naturalHeight * scale));
+
     const canvas = document.createElement("canvas");
-    const width = img.naturalWidth || img.width || 600;
-    const height = img.naturalHeight || img.height || 200;
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(img, 0, 0, width, height);
     return {
-      dataUrl: canvas.toDataURL("image/png"),
+      dataUrl: canvas.toDataURL("image/jpeg", 0.92),
       width,
       height,
     };
@@ -264,8 +273,8 @@ export async function generateInvoicePDF(
     logoRatio = options.logoDimensions.width / options.logoDimensions.height;
   }
 
-  // Initialize A4 PDF (210 x 297 mm)
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  // Initialize A4 PDF (210 x 297 mm) with stream compression enabled
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   let y = MARGIN;
 
   // ── 1. HEADER SECTION ────────────────────────────────────────────────────────
@@ -274,7 +283,10 @@ export async function generateInvoicePDF(
   const logoHeight = logoWidth / logoRatio;
 
   if (logoData) {
-    doc.addImage(logoData, "PNG", MARGIN, leftY, logoWidth, logoHeight);
+    const imgFormat = logoData.startsWith("data:image/jpeg") || logoData.startsWith("data:image/jpg")
+      ? "JPEG"
+      : "PNG";
+    doc.addImage(logoData, imgFormat, MARGIN, leftY, logoWidth, logoHeight, "scalvea-logo", "FAST");
     leftY += logoHeight + 2;
   } else {
     doc.setFont("helvetica", "bold");

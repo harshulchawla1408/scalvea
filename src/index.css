@@ -539,13 +539,23 @@
   will-change: border-color, box-shadow;
 }
 
+@keyframes typingCaret {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.animate-typing-caret {
+  animation: typingCaret 0.9s step-end infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-promo-shimmer,
   .animate-gold-pulse,
   .animate-festive-pulse,
   .animate-fade-rise,
   .animate-border-gleam-au,
-  .animate-border-gleam-in {
+  .animate-border-gleam-in,
+  .animate-typing-caret {
     animation: none !important;
     transform: none !important;
   }
