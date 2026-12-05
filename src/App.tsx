@@ -1,6 +1,4 @@
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
 import ScrollToTop from "./components/ScrollToTop";
@@ -12,36 +10,53 @@ import PageTransition from "./components/layout/PageTransition";
 import { CartProvider } from "./contexts/CartContext";
 import { WishlistProvider } from "./contexts/WishlistContext";
 import { CountryProvider } from "./contexts/CountryContext";
-import { AuthProvider } from "./contexts/AuthContext";
-import CartSyncManager from "./components/cart/CartSyncManager";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import AppRoutes from "./AppRoutes";
+
+const Toaster = lazy(() =>
+  import("@/components/ui/toaster").then((m) => ({ default: m.Toaster }))
+);
+const Sonner = lazy(() =>
+  import("@/components/ui/sonner").then((m) => ({ default: m.Toaster }))
+);
+const CartSyncManager = lazy(() => import("./components/cart/CartSyncManager"));
+
+const AuthenticatedCartSync = () => {
+  const { user } = useAuth();
+  if (!user) return null;
+  return (
+    <Suspense fallback={null}>
+      <CartSyncManager />
+    </Suspense>
+  );
+};
 
 const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <CountryProvider>
-        <CartProvider>
-          <WishlistProvider>
-            <AuthProvider>
+    <CountryProvider>
+      <CartProvider>
+        <WishlistProvider>
+          <AuthProvider>
+            <Suspense fallback={null}>
               <Toaster />
               <Sonner />
-              <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-                <ScrollToTop />
-                <CartSyncManager />
-                <BuyingFlowRedirector />
-                <MetaPixelRouteTracker />
-                <GtmRouteTracker />
-                <ChatbaseController />
-                <PageTransition />
-                <AppRoutes />
-              </BrowserRouter>
-            </AuthProvider>
-          </WishlistProvider>
-        </CartProvider>
-      </CountryProvider>
-    </TooltipProvider>
+            </Suspense>
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <ScrollToTop />
+              <AuthenticatedCartSync />
+              <BuyingFlowRedirector />
+              <MetaPixelRouteTracker />
+              <GtmRouteTracker />
+              <ChatbaseController />
+              <PageTransition />
+              <AppRoutes />
+            </BrowserRouter>
+          </AuthProvider>
+        </WishlistProvider>
+      </CartProvider>
+    </CountryProvider>
   </QueryClientProvider>
 );
 

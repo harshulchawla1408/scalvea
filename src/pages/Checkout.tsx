@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { trackInitiateCheckout, getMetaCookie } from "@/lib/metaPixel";
 import { trackGtmBeginCheckout } from "@/lib/gtm";
+import { clearAuthReturnState, restoreMetaAttribution, setAuthReturnState } from "@/lib/authFlow";
 import { useSeasonalCampaign } from "@/config/seasonalPromotions";
 import prod1 from "@/assets/prod1.webp";
 import prod2 from "@/assets/prod2.webp";
@@ -484,15 +485,22 @@ const Checkout = () => {
 
   useEffect(() => {
     if (!authLoading && !user && !isIndia) {
-      try {
-        sessionStorage.setItem("scalvea_buying_flow", "true");
-        localStorage.setItem("scalvea_buying_flow", "true");
-        sessionStorage.setItem("scalvea_auth_return_to", "/checkout");
-        localStorage.setItem("scalvea_auth_return_to", "/checkout");
-      } catch (_) {}
-      navigate("/auth?returnTo=/checkout", { replace: true });
+      setAuthReturnState("/checkout", true);
+      const searchParams = new URLSearchParams(window.location.search);
+      const errorDesc = searchParams.get("error_description") || searchParams.get("error");
+      const authUrl = errorDesc
+        ? `/auth?returnTo=/checkout&error_description=${encodeURIComponent(errorDesc)}`
+        : "/auth?returnTo=/checkout";
+      navigate(authUrl, { replace: true });
     }
   }, [authLoading, user, isIndia, navigate]);
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      clearAuthReturnState();
+      restoreMetaAttribution();
+    }
+  }, [authLoading, user]);
 
   // If user lands on checkout after login but cart is empty, redirect to /cart
   useEffect(() => {
@@ -779,12 +787,7 @@ const Checkout = () => {
 
     if (!user && !isIndia) {
       toast({ title: "Please sign in", description: "You need an account to complete checkout.", variant: "destructive" });
-      try {
-        sessionStorage.setItem("scalvea_buying_flow", "true");
-        localStorage.setItem("scalvea_buying_flow", "true");
-        sessionStorage.setItem("scalvea_auth_return_to", "/checkout");
-        localStorage.setItem("scalvea_auth_return_to", "/checkout");
-      } catch (_) {}
+      setAuthReturnState("/checkout", true);
       navigate("/auth?returnTo=/checkout");
       return;
     }
@@ -938,12 +941,7 @@ const Checkout = () => {
     e?.preventDefault();
     if (!user) {
       toast({ title: "Please sign in", description: "You need an account to complete checkout.", variant: "destructive" });
-      try {
-        sessionStorage.setItem("scalvea_buying_flow", "true");
-        localStorage.setItem("scalvea_buying_flow", "true");
-        sessionStorage.setItem("scalvea_auth_return_to", "/checkout");
-        localStorage.setItem("scalvea_auth_return_to", "/checkout");
-      } catch (_) {}
+      setAuthReturnState("/checkout", true);
       navigate("/auth?returnTo=/checkout");
       return;
     }
@@ -977,12 +975,7 @@ const Checkout = () => {
     e?.preventDefault();
     if (!user) {
       toast({ title: "Please sign in", description: "You need an account to complete checkout.", variant: "destructive" });
-      try {
-        sessionStorage.setItem("scalvea_buying_flow", "true");
-        localStorage.setItem("scalvea_buying_flow", "true");
-        sessionStorage.setItem("scalvea_auth_return_to", "/checkout");
-        localStorage.setItem("scalvea_auth_return_to", "/checkout");
-      } catch (_) {}
+      setAuthReturnState("/checkout", true);
       navigate("/auth?returnTo=/checkout");
       return;
     }

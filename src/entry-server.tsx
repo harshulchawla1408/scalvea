@@ -13,7 +13,6 @@ import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { CountryProvider } from "./contexts/CountryContext";
 import { CartProvider } from "./contexts/CartContext";
 import { WishlistProvider } from "./contexts/WishlistContext";
@@ -93,19 +92,17 @@ export function render(url: string): string {
 
   const html = renderToString(
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <CountryProvider>
-          <CartProvider>
-            <WishlistProvider>
-              <AuthProvider>
-                <StaticRouter location={url}>
-                  <ServerRoutes />
-                </StaticRouter>
-              </AuthProvider>
-            </WishlistProvider>
-          </CartProvider>
-        </CountryProvider>
-      </TooltipProvider>
+      <CountryProvider>
+        <CartProvider>
+          <WishlistProvider>
+            <AuthProvider>
+              <StaticRouter location={url}>
+                <ServerRoutes />
+              </StaticRouter>
+            </AuthProvider>
+          </WishlistProvider>
+        </CartProvider>
+      </CountryProvider>
     </QueryClientProvider>
   );
 

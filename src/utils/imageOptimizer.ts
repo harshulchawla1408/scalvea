@@ -27,7 +27,7 @@ interface ImageMapping {
 const PRODUCT_IMAGE_MAPPINGS: ImageMapping[] = [
   // Follicle 8
   {
-    identifiers: ["1786916747760", "prod1", "follicle_0", "follicle-8", "follicle 8", "follicle1"],
+    identifiers: ["1786916747760", "prod1", "follicle_0", "follicle-8", "follicle 8", "follicle8", "follicle1"],
     set: prod1Set,
   },
   {
@@ -44,7 +44,7 @@ const PRODUCT_IMAGE_MAPPINGS: ImageMapping[] = [
   },
   // Scalp-5
   {
-    identifiers: ["1786916700729", "prod2", "scalp_0", "scalp-5", "scalp 5", "scalp1"],
+    identifiers: ["1786916700729", "prod2", "scalp_0", "scalp-5", "scalp 5", "scalp5", "scalp1"],
     set: prod2Set,
   },
   {

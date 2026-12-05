@@ -237,7 +237,7 @@ export const CountryProvider = ({ children }: { children: ReactNode }) => {
         // If user made a manual choice while the request was in flight, do not override
         if (hasManualCountryPreference()) return;
 
-        setSelectedCountryState(edgeCountry);
+        setSelectedCountryState((prev) => (prev === edgeCountry ? prev : edgeCountry));
         try {
           localStorage.setItem("scalvea-country", edgeCountry);
           localStorage.setItem("scalvea-market", edgeCountry === "india" ? "IN" : "AU");
@@ -304,10 +304,11 @@ export const CountryProvider = ({ children }: { children: ReactNode }) => {
       }
     };
 
-    fetchCountrySettings();
+    const timer = setTimeout(fetchCountrySettings, 800);
 
     return () => {
       isCancelled = true;
+      clearTimeout(timer);
     };
   }, []);
 

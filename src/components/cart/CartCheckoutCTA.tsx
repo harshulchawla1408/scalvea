@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { setAuthReturnState } from "@/lib/authFlow";
 
 export interface CartCheckoutCTAProps {
   isIndia?: boolean;
@@ -22,12 +23,7 @@ export const CartCheckoutCTA: React.FC<CartCheckoutCTAProps> = ({
     if (onBeforeNavigate) {
       onBeforeNavigate();
     }
-    try {
-      sessionStorage.setItem("scalvea_buying_flow", "true");
-      localStorage.setItem("scalvea_buying_flow", "true");
-      sessionStorage.setItem("scalvea_auth_return_to", "/checkout");
-      localStorage.setItem("scalvea_auth_return_to", "/checkout");
-    } catch (_) {}
+    setAuthReturnState("/checkout", true);
   };
 
   return (

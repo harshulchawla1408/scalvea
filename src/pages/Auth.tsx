@@ -9,6 +9,15 @@ import { useCountry } from "@/contexts/CountryContext";
 import { useCart } from "@/contexts/CartContext";
 import { toast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/useSEO";
+import {
+  clearAuthReturnState,
+  detectInAppBrowser,
+  getAuthReturnState,
+  markOAuthPending,
+  preserveMetaAttribution,
+  sanitizeReturnTo,
+  setAuthReturnState,
+} from "@/lib/authFlow";
 
 // Import beauty/lifestyle assets
 import about1 from "@/assets/hero2.webp";
@@ -195,13 +204,11 @@ const Auth = () => {
   // Helper to determine accurate destination (always /checkout if in Australia buying flow)
   const getEffectiveReturnTo = () => {
     const params = new URLSearchParams(location.search);
-    const paramReturnTo = params.get("returnTo");
-    if (paramReturnTo && paramReturnTo !== "/") return paramReturnTo;
+    const paramReturnTo = sanitizeReturnTo(params.get("returnTo"));
+    if (paramReturnTo) return paramReturnTo;
 
-    const storedReturnTo =
-      sessionStorage.getItem("scalvea_auth_return_to") ||
-      localStorage.getItem("scalvea_auth_return_to");
-    if (storedReturnTo && storedReturnTo !== "/") return storedReturnTo;
+    const { returnTo: storedReturnTo, isBuyingFlow } = getAuthReturnState();
+    if (storedReturnTo) return storedReturnTo;
 
     // If an admin user signs in without a specific returnTo, default to /admin
     if (isAdmin) {
@@ -210,9 +217,6 @@ const Auth = () => {
 
     const isAustralia =
       selectedCountry === "australia" || market === "AU" || currency === "AUD";
-    const isBuyingFlow =
-      sessionStorage.getItem("scalvea_buying_flow") === "true" ||
-      localStorage.getItem("scalvea_buying_flow") === "true";
 
     // If user is at buying flow or in Australia with items in cart, ALWAYS route to /checkout!
     if ((isAustralia && (isBuyingFlow || items.length > 0)) || isBuyingFlow) {
@@ -223,18 +227,36 @@ const Auth = () => {
   };
 
   const isCheckoutFlow = getEffectiveReturnTo() === "/checkout";
+  const inAppBrowser = detectInAppBrowser();
 
   // Selected currency display
   const displayCurrency = currency === "INR" ? "INR" : currency === "AUD" ? "AUD" : "USD";
 
-  // Check URL parameters for recovery link or handle initial load checks
+  // Check URL parameters for recovery link, OAuth errors, or remembered email
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const hashParams = new URLSearchParams(location.hash.substring(1));
-    
-    const isRecovery = params.get("type") === "recovery" || hashParams.get("type") === "recovery" || location.hash.includes("type=recovery");
+
+    const isRecovery =
+      params.get("type") === "recovery" ||
+      hashParams.get("type") === "recovery" ||
+      location.hash.includes("type=recovery");
     if (isRecovery) {
       setView("reset");
+    }
+
+    const oauthError = params.get("error_description") || hashParams.get("error_description") || params.get("error") || hashParams.get("error");
+    if (oauthError) {
+      toast({
+        title: "Sign in incomplete",
+        description: oauthError.replace(/\+/g, " "),
+        variant: "destructive",
+      });
+      const preservedReturnTo = sanitizeReturnTo(params.get("returnTo"));
+      const cleanUrl = preservedReturnTo
+        ? `/auth?returnTo=${encodeURIComponent(preservedReturnTo)}`
+        : "/auth";
+      window.history.replaceState({}, "", cleanUrl);
     }
 
     // Load saved email for remember me
@@ -249,20 +271,20 @@ const Auth = () => {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const hashParams = new URLSearchParams(location.hash.substring(1));
-    const isRecovery = params.get("type") === "recovery" || hashParams.get("type") === "recovery" || location.hash.includes("type=recovery");
+    const isRecovery =
+      params.get("type") === "recovery" ||
+      hashParams.get("type") === "recovery" ||
+      location.hash.includes("type=recovery");
 
     const returnTo = getEffectiveReturnTo();
 
     if (!authLoading && user && !isRecovery) {
-      try {
-        sessionStorage.removeItem("scalvea_auth_return_to");
-        localStorage.removeItem("scalvea_auth_return_to");
-        sessionStorage.removeItem("scalvea_buying_flow");
-        localStorage.removeItem("scalvea_buying_flow");
-      } catch (_) {}
+      if (returnTo !== "/checkout") {
+        clearAuthReturnState();
+      }
       navigate(returnTo, { replace: true });
     }
-  }, [authLoading, user, navigate, location, items.length, selectedCountry, market, currency]);
+  }, [authLoading, user, isAdmin, navigate, location, items.length, selectedCountry, market, currency]);
 
   // Left panel mouse movements
   const handleLeftMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -311,14 +333,9 @@ const Auth = () => {
     setLoading(true);
     try {
       const returnTo = getEffectiveReturnTo();
-      try {
-        sessionStorage.setItem("scalvea_auth_return_to", returnTo);
-        localStorage.setItem("scalvea_auth_return_to", returnTo);
-        if (returnTo === "/checkout") {
-          sessionStorage.setItem("scalvea_buying_flow", "true");
-          localStorage.setItem("scalvea_buying_flow", "true");
-        }
-      } catch (_) {}
+      preserveMetaAttribution();
+      setAuthReturnState(returnTo, returnTo === "/checkout");
+      markOAuthPending();
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -352,27 +369,18 @@ const Auth = () => {
 
         toast({ title: "Welcome back!" });
         const returnTo = getEffectiveReturnTo();
-        try {
-          sessionStorage.removeItem("scalvea_auth_return_to");
-          localStorage.removeItem("scalvea_auth_return_to");
-          sessionStorage.removeItem("scalvea_buying_flow");
-          localStorage.removeItem("scalvea_buying_flow");
-        } catch (_) {}
-        navigate(returnTo);
+        if (returnTo !== "/checkout") {
+          clearAuthReturnState();
+        }
+        navigate(returnTo, { replace: true });
       } else if (view === "signup") {
         if (password !== confirmPassword) {
           throw new Error("Passwords do not match");
         }
 
         const returnTo = getEffectiveReturnTo();
-        try {
-          sessionStorage.setItem("scalvea_auth_return_to", returnTo);
-          localStorage.setItem("scalvea_auth_return_to", returnTo);
-          if (returnTo === "/checkout") {
-            sessionStorage.setItem("scalvea_buying_flow", "true");
-            localStorage.setItem("scalvea_buying_flow", "true");
-          }
-        } catch (_) {}
+        preserveMetaAttribution();
+        setAuthReturnState(returnTo, returnTo === "/checkout");
 
         const { data, error } = await supabase.auth.signUp({
           email,
@@ -384,15 +392,12 @@ const Auth = () => {
         });
         if (error) throw error;
 
-        if (data?.session || data?.user) {
-          try {
-            sessionStorage.removeItem("scalvea_auth_return_to");
-            localStorage.removeItem("scalvea_auth_return_to");
-            sessionStorage.removeItem("scalvea_buying_flow");
-            localStorage.removeItem("scalvea_buying_flow");
-          } catch (_) {}
+        if (data?.session) {
+          if (returnTo !== "/checkout") {
+            clearAuthReturnState();
+          }
           toast({ title: "Account created successfully!" });
-          navigate(returnTo);
+          navigate(returnTo, { replace: true });
           return;
         }
 
@@ -599,11 +604,20 @@ const Auth = () => {
 
                     {/* Google Login above email */}
                     <div className="space-y-4">
+                      {inAppBrowser.isInAppBrowser && (
+                        <div className="flex items-start gap-2.5 p-3 border border-amber-200 bg-amber-50/80 text-amber-900 text-[11px] leading-relaxed">
+                          <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-700" />
+                          <span>
+                            Inside {inAppBrowser.appName || "this app"}&apos;s browser, Google Sign-In may be blocked or reset your bag. Use <strong>Email</strong> below for instant checkout, or open this page in Safari/Chrome.
+                          </span>
+                        </div>
+                      )}
                       <motion.button
                         whileHover={{ y: -1.5, boxShadow: "0 4px 12px rgba(0,0,0,0.03)" }}
                         whileTap={{ scale: 0.995 }}
                         onClick={handleGoogleLogin}
                         type="button"
+                        disabled={loading}
                         className="w-full h-[52px] bg-white border border-neutral-200 hover:border-neutral-900 transition-all duration-300 text-xs sm:text-sm tracking-[0.08em] uppercase font-medium flex items-center justify-center relative px-6 text-neutral-800 rounded-none"
                       >
                         <div className="absolute left-6 text-neutral-700">
@@ -708,11 +722,20 @@ const Auth = () => {
 
                     {/* Google Signup above email */}
                     <div className="space-y-4">
+                      {inAppBrowser.isInAppBrowser && (
+                        <div className="flex items-start gap-2.5 p-3 border border-amber-200 bg-amber-50/80 text-amber-900 text-[11px] leading-relaxed">
+                          <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-700" />
+                          <span>
+                            Inside {inAppBrowser.appName || "this app"}&apos;s browser, Google Sign-In may be blocked or reset your bag. Create an account with <strong>Email</strong> below to keep your bag intact.
+                          </span>
+                        </div>
+                      )}
                       <motion.button
                         whileHover={{ y: -1.5, boxShadow: "0 4px 12px rgba(0,0,0,0.03)" }}
                         whileTap={{ scale: 0.995 }}
                         onClick={handleGoogleLogin}
                         type="button"
+                        disabled={loading}
                         className="w-full h-[52px] bg-white border border-neutral-200 hover:border-neutral-900 transition-all duration-300 text-xs sm:text-sm tracking-[0.08em] uppercase font-medium flex items-center justify-center relative px-6 text-neutral-800 rounded-none"
                       >
                         <div className="absolute left-6 text-neutral-700">

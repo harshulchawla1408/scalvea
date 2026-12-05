@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import { useCountry } from "./CountryContext";
 import { supabase } from "@/integrations/supabase/client";
 import { trackGtmAddToCart, trackGtmRemoveFromCart } from "@/lib/gtm";
+import { clearAuthReturnState } from "@/lib/authFlow";
 
 export interface CartItem {
   productId: string;
@@ -73,8 +74,9 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [storedItems]);
 
-  // Sync stored cart items with official DB prices on load
+  // Sync stored cart items with official DB prices on load (skip if cart is empty)
   useEffect(() => {
+    if (storedItems.length === 0) return;
     supabase
       .from("products")
       .select("id, name, slug, product_prices(*)")
@@ -208,14 +210,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
 
   const clearCart = () => {
     setStoredItems([]);
-    if (typeof window !== "undefined") {
-      try {
-        sessionStorage.removeItem("scalvea_buying_flow");
-        localStorage.removeItem("scalvea_buying_flow");
-        sessionStorage.removeItem("scalvea_auth_return_to");
-        localStorage.removeItem("scalvea_auth_return_to");
-      } catch (_) {}
-    }
+    clearAuthReturnState();
   };
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);

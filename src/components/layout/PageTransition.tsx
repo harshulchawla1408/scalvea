@@ -24,12 +24,13 @@ const SAFETY_TIMEOUT_MS = 3500; // Fail-safe fallback to prevent stuck overlay
 
 export const PageTransition: React.FC = () => {
   const location = useLocation();
-  const [isActive, setIsActive] = useState<boolean>(true); // Active on initial visit
-  const [opacity, setOpacity] = useState<number>(1);
+  // Never block initial SSR paint with a fullscreen curtain; only animate route-to-route transitions
+  const [isActive, setIsActive] = useState<boolean>(false);
+  const [opacity, setOpacity] = useState<number>(0);
 
   const isInitialMount = useRef<boolean>(true);
-  const transitionStartTime = useRef<number>(performance.now());
-  const isNavigatingRef = useRef<boolean>(true);
+  const transitionStartTime = useRef<number>(0);
+  const isNavigatingRef = useRef<boolean>(false);
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cleanupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -196,9 +197,8 @@ export const PageTransition: React.FC = () => {
   // 4. React Router Location Change (fires after destination route component mounts)
   useEffect(() => {
     if (isInitialMount.current) {
-      // First visit: smoothly dismiss initial overlay after brand intro
-      triggerExit(true);
       isInitialMount.current = false;
+      isNavigatingRef.current = false;
       return;
     }
 

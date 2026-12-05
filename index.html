@@ -25,17 +25,26 @@
       f.parentNode.insertBefore(j, f);
     }
     function scheduleGTM() {
-      if ('requestIdleCallback' in window) {
-        requestIdleCallback(function() { setTimeout(initGTM, 1200); }, { timeout: 3500 });
-      } else {
-        setTimeout(initGTM, 2500);
-      }
+      var trigger = function() {
+        if ('requestIdleCallback' in window) {
+          requestIdleCallback(initGTM, { timeout: 2000 });
+        } else {
+          initGTM();
+        }
+        ['pointerdown', 'touchstart', 'keydown', 'scroll'].forEach(function(ev) {
+          window.removeEventListener(ev, trigger);
+        });
+      };
+      ['pointerdown', 'touchstart', 'keydown', 'scroll'].forEach(function(ev) {
+        window.addEventListener(ev, trigger, { once: true, passive: true });
+      });
+      setTimeout(trigger, 3500);
     }
     if (document.readyState === 'complete') {
       scheduleGTM();
     } else {
       window.addEventListener('load', scheduleGTM, { once: true });
-      setTimeout(scheduleGTM, 4000);
+      setTimeout(scheduleGTM, 4500);
     }
   </script>
   <!-- End Google Tag Manager -->
@@ -95,17 +104,26 @@
         s.parentNode.insertBefore(t, s);
       }
       function schedulePixel() {
-        if ('requestIdleCallback' in window) {
-          requestIdleCallback(function() { setTimeout(loadPixel, 1200); }, { timeout: 3500 });
-        } else {
-          setTimeout(loadPixel, 2500);
-        }
+        var trigger = function() {
+          if ('requestIdleCallback' in window) {
+            requestIdleCallback(loadPixel, { timeout: 2000 });
+          } else {
+            loadPixel();
+          }
+          ['pointerdown', 'touchstart', 'keydown', 'scroll'].forEach(function(ev) {
+            f.removeEventListener(ev, trigger);
+          });
+        };
+        ['pointerdown', 'touchstart', 'keydown', 'scroll'].forEach(function(ev) {
+          f.addEventListener(ev, trigger, { once: true, passive: true });
+        });
+        setTimeout(trigger, 3500);
       }
       if (b.readyState === 'complete') {
         schedulePixel();
       } else {
         f.addEventListener('load', schedulePixel, { once: true });
-        setTimeout(schedulePixel, 4000);
+        setTimeout(schedulePixel, 4500);
       }
     }(window, document, 'script',
       'https://connect.facebook.net/en_US/fbevents.js');

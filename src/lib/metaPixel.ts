@@ -25,11 +25,11 @@ declare global {
   }
 }
 
+import { getPreservedMetaCookie } from "@/lib/authFlow";
+
 // ─── Cookie extraction helper for Meta 1st-party attribution cookies (_fbp, _fbc) ────────
 export function getMetaCookie(name: "_fbp" | "_fbc"): string | null {
-  if (typeof document === "undefined") return null;
-  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
-  return match ? decodeURIComponent(match[1]) : null;
+  return getPreservedMetaCookie(name);
 }
 
 // ─── Internal safe caller ─────────────────────────────────────────────────────

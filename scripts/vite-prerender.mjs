@@ -140,11 +140,19 @@ async function main() {
     fs.writeFileSync(cleanTemplatePath, template, 'utf-8');
   }
 
-  // ── Production Stylesheet: Standard Render-Blocking Link ────────────────
-  // Inlining incomplete critical CSS with regex and deferring the primary CSS
-  // via rel="preload" + onload caused severe FOUC and CLS regressions (0.608 desktop, 0.179 mobile).
-  // Standard render-blocking stylesheet ensures 100% stable layout before first paint (CLS 0.000).
-  console.log('[prerender] ✓ Retained standard render-blocking CSS link for zero CLS layout stability.');
+  // ── Inline Full Built CSS to Eliminate Render-Blocking Round-Trip ────────
+  // Inlining the complete compiled stylesheet guarantees zero FOUC and zero CLS (0.000)
+  // while removing the ~1.3s render-blocking <link rel="stylesheet"> network hop on mobile.
+  const cssLinkMatch = template.match(/<link rel="stylesheet"[^>]*href="([^"]+\.css)"[^>]*>/);
+  if (cssLinkMatch) {
+    const cssRelPath = cssLinkMatch[1].replace(/^\//, '');
+    const cssAbsPath = path.join(distDir, cssRelPath);
+    if (fs.existsSync(cssAbsPath)) {
+      const cssContent = fs.readFileSync(cssAbsPath, 'utf-8');
+      template = template.replace(cssLinkMatch[0], `<style data-inlined-css>${cssContent}</style>`);
+      console.log(`[prerender] ✓ Inlined full CSS (${Math.round(cssContent.length / 1024)} KB raw) to eliminate render-blocking CSS.`);
+    }
+  }
 
   // ── Collect all routes ───────────────────────────────────────────────────
   const staticRoutes = [
@@ -334,8 +342,12 @@ async function main() {
           }
 
           if (preloadTags) {
-            html = html.replace('</head>', `${preloadTags}</head>`);
-            console.log('[prerender] ✓ Injected responsive LCP hero preloads for route /');
+            if (html.includes('<script type="module"')) {
+              html = html.replace('<script type="module"', `${preloadTags}  <script type="module"`);
+            } else {
+              html = html.replace('</head>', `${preloadTags}</head>`);
+            }
+            console.log('[prerender] ✓ Injected responsive LCP hero preloads for route / ahead of JS modulepreloads');
           }
         }
       }

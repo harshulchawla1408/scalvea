@@ -8,6 +8,7 @@ import { useSeasonalCampaign } from "@/config/seasonalPromotions";
 import type { DBProduct } from "@/hooks/useProducts";
 import { getOptimizedImageUrl, getOptimizedImageSrcSet, getFallbackProductImageUrl } from "@/utils/imageOptimizer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { setAuthReturnState } from "@/lib/authFlow";
 
 interface ProductCardProps {
   product: DBProduct | {
@@ -73,12 +74,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
       price_usd: priceUsd,
     });
     if (selectedCountry !== "india") {
-      try {
-        sessionStorage.setItem("scalvea_buying_flow", "true");
-        localStorage.setItem("scalvea_buying_flow", "true");
-        sessionStorage.setItem("scalvea_auth_return_to", "/checkout");
-        localStorage.setItem("scalvea_auth_return_to", "/checkout");
-      } catch (_) {}
+      setAuthReturnState("/checkout", true);
     }
   };
 

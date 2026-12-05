@@ -32,6 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useSEO } from "@/hooks/useSEO";
+import { getAuthReturnState } from "@/lib/authFlow";
 import dummyAvatar from "@/assets/dummy.webp";
 
 const Account = () => {
@@ -58,9 +59,7 @@ const Account = () => {
     // Only redirect if auth status has fully resolved as unauthenticated
     if (authStatus === "UNAUTHENTICATED" && !user && !loading) {
       const isAustralia = selectedCountry === "australia" || market === "AU";
-      const isExplicitBuyingFlow =
-        sessionStorage.getItem("scalvea_buying_flow") === "true" ||
-        localStorage.getItem("scalvea_buying_flow") === "true";
+      const { isBuyingFlow: isExplicitBuyingFlow } = getAuthReturnState();
 
       if (isAustralia && isExplicitBuyingFlow) {
         navigate("/auth?returnTo=/checkout", { replace: true });

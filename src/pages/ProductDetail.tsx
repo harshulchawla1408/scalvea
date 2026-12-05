@@ -11,6 +11,7 @@ import { useRecentlyViewed } from "@/hooks/useRecentlyViewed";
 import { useAuth } from "@/contexts/AuthContext";
 import { trackViewContent, trackAddToCart } from "@/lib/metaPixel";
 import { trackGtmViewItem } from "@/lib/gtm";
+import { setAuthReturnState } from "@/lib/authFlow";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WhatsappIcon } from "@/components/ui/whatsapp-icon";
@@ -630,12 +631,7 @@ const ProductDetail = () => {
     }, quantity);
 
     if (selectedCountry !== "india") {
-      try {
-        sessionStorage.setItem("scalvea_buying_flow", "true");
-        localStorage.setItem("scalvea_buying_flow", "true");
-        sessionStorage.setItem("scalvea_auth_return_to", "/checkout");
-        localStorage.setItem("scalvea_auth_return_to", "/checkout");
-      } catch (_) {}
+      setAuthReturnState("/checkout", true);
     }
   };
   const handleBuyNow = () => {
@@ -649,12 +645,7 @@ const ProductDetail = () => {
     }, quantity);
 
     if (selectedCountry !== "india") {
-      try {
-        sessionStorage.setItem("scalvea_buying_flow", "true");
-        localStorage.setItem("scalvea_buying_flow", "true");
-        sessionStorage.setItem("scalvea_auth_return_to", "/checkout");
-        localStorage.setItem("scalvea_auth_return_to", "/checkout");
-      } catch (_) {}
+      setAuthReturnState("/checkout", true);
 
       if (!user) {
         navigate("/auth?returnTo=/checkout");

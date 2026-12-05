@@ -31,6 +31,8 @@ export default defineConfig(async ({ mode, isSsrBuild }) => {
       },
     },
     build: {
+      // Target modern browsers (Chrome 87+, Safari 14+, Firefox 78+) to eliminate legacy JS transforms
+      target: "es2020",
       // Disable source maps in production to reduce bundle size
       sourcemap: mode !== 'production',
       rollupOptions: {
