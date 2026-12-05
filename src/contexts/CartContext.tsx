@@ -77,10 +77,11 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   // Sync stored cart items with official DB prices on load (skip if cart is empty)
   useEffect(() => {
     if (storedItems.length === 0) return;
-    supabase
-      .from("products")
-      .select("id, name, slug, product_prices(*)")
-      .then(({ data }) => {
+    const syncPrices = async () => {
+      try {
+        const { data } = await supabase
+          .from("products")
+          .select("id, name, slug, product_prices(*)");
         if (!data || data.length === 0) return;
         setStoredItems((prev) => {
           let hasChanges = false;
@@ -115,8 +116,11 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
           });
           return hasChanges ? updated : prev;
         });
-      })
-      .catch(() => {});
+      } catch {
+        // Ignore transient price-sync errors
+      }
+    };
+    void syncPrices();
   }, []);
 
   // Derive items with current country price
